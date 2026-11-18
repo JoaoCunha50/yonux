@@ -1,6 +1,6 @@
 # Maintainer: Yonux contributors
 pkgname=yonux-git
-pkgver=r62.g533a2b7
+pkgver=rc-0.0.1
 pkgrel=1
 pkgdesc='Hyprland and Quickshell desktop configuration with the Yonux CLI'
 arch=('x86_64')
@@ -18,7 +18,6 @@ depends=(
   'lm_sensors'
   'wl-clipboard'
   'cliphist'
-  'fuzzel'
   'grim'
   'slurp'
   'libnotify'

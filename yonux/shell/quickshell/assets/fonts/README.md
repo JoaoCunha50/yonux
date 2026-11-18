@@ -7,6 +7,6 @@ loaded directly by `yonux/shell/quickshell/theme/Icons.qml` for shell icons.
 - Copyright 2026 Google LLC. All Rights Reserved. (embedded font metadata)
 - License: Apache License 2.0; see [LICENSE](LICENSE).
 
-Google Sans Flex is installed separately by the NixOS module because GTK and
-Hyprlock also use it. It is distributed upstream under SIL OFL 1.1:
-https://github.com/google/fonts/tree/main/ofl/googlesansflex
+Google Sans Flex is not bundled because GTK and Hyprlock also use the system
+font. Install it separately from
+https://github.com/google/fonts/tree/main/ofl/googlesansflex (SIL OFL 1.1).

@@ -25,32 +25,11 @@ Overlay {
     onFilteredAppsChanged: navigation.reset()
 
     readonly property var filteredApps: {
-        let query = searchField.text.trim().toLowerCase();
-        let entries = DesktopEntries.applications.values;
-
-        if (entries.length === 0)
-            return [];
-
-        return entries.filter(app => !app.noDisplay).map(app => ({
-                    app,
-                    rank: matchRank(app, query)
-                })).filter(match => match.rank >= 0).sort((a, b) => a.rank - b.rank || a.app.name.localeCompare(b.app.name)).map(match => match.app);
-    }
-
-    function matchRank(app: DesktopEntry, query: string): int {
-        if (query === "")
-            return 0;
-
-        let name = app.name?.toLowerCase() ?? "";
-        if (name.startsWith(query))
-            return 0;
-        if (name.split(/[\s\-_.]+/).some(word => word.startsWith(query)))
-            return 1;
-        if (name.includes(query))
-            return 2;
-
-        let extra = [app.genericName, app.comment, ...(app.keywords ?? []), ...(app.command ?? [])].join(" ").toLowerCase();
-        return extra.includes(query) ? 3 : -1;
+        const entries = DesktopEntries.applications.values.filter(app => !app.noDisplay);
+        return Search.filter(entries, searchField.text, app => ({
+                    primary: app.name,
+                    secondary: [app.genericName, app.comment, ...(app.keywords ?? []), ...(app.command ?? [])]
+                }), (a, b) => a.name.localeCompare(b.name));
     }
 
     function launch(entry: DesktopEntry): void {

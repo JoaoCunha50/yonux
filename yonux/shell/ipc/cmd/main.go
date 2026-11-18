@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 
 	"yonux/shell/ipc/internal"
 )
@@ -11,8 +10,9 @@ import (
 const usage = `usage: yonux-ipc <command>
 
 commands:
-  theme <wallpaper> [scheme] - render the matugen templates and print the palette as JSON
-  appimages                  - write desktop entries for the AppImages in ~/Applications`
+  theme <wallpaper> [scheme]     - render the matugen templates and print the palette as JSON
+  appimages                      - write desktop entries for the AppImages in ~/Applications
+  clipboard <operation> [args]   - list, copy, preview, delete or wipe clipboard history`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -26,6 +26,8 @@ func main() {
 		err = theme(os.Args[2:])
 	case "appimages":
 		err = appImages(os.Args[2:])
+	case "clipboard":
+		err = clipboard(os.Args[2:])
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
@@ -65,11 +67,13 @@ func appImages(args []string) error {
 	if err != nil {
 		return err
 	}
-	// NixOS cannot run AppImages without its FHS wrapper, and appimage-run also
-	// runs files that lack the executable bit.
-	var launcher []string
-	if _, err := exec.LookPath("appimage-run"); err == nil {
-		launcher = []string{"appimage-run"}
+	return internal.SyncAppImages(dirs)
+}
+
+func clipboard(args []string) error {
+	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
+	if runtimeDir == "" {
+		return fmt.Errorf("XDG_RUNTIME_DIR is not set")
 	}
-	return internal.SyncAppImages(dirs, launcher)
+	return internal.RunClipboard(args, runtimeDir, os.Stdout)
 }

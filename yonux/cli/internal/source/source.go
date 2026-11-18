@@ -56,3 +56,11 @@ func Save(state string, s Source) error {
 	}
 	return os.Rename(tmp.Name(), file(state))
 }
+
+// Clear removes the recorded checkout. No record is already the package-selected state.
+func Clear(state string) error {
+	if err := os.Remove(file(state)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("remove source: %w", err)
+	}
+	return nil
+}

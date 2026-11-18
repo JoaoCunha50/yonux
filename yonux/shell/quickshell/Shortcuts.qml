@@ -15,6 +15,11 @@ Scope {
     }
 
     YonuxShortcut {
+        name: "clipboard"
+        onPressed: OverlayManager.toggleFocused("clipboard")
+    }
+
+    YonuxShortcut {
         name: "power"
         onPressed: OverlayManager.toggleFocused("power")
     }

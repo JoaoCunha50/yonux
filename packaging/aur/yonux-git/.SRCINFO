@@ -19,7 +19,6 @@ pkgbase = yonux-git
 	depends = lm_sensors
 	depends = wl-clipboard
 	depends = cliphist
-	depends = fuzzel
 	depends = grim
 	depends = slurp
 	depends = libnotify

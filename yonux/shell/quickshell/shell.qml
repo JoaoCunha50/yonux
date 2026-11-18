@@ -5,6 +5,7 @@ import qs.theme
 import qs.config
 import qs.modules.bar
 import qs.modules.launcher
+import qs.modules.clipboard
 import qs.modules.notifications
 import qs.modules.power
 import qs.modules.controlcenter
@@ -40,6 +41,10 @@ ShellRoot {
             }
 
             AppLauncher {
+                screen: perScreen.modelData
+            }
+
+            ClipboardOverlay {
                 screen: perScreen.modelData
             }
 

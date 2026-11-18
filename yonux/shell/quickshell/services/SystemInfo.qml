@@ -11,7 +11,6 @@ Singleton {
     property var os: ({})
     readonly property string distro: os.PRETTY_NAME ?? os.NAME ?? "Linux"
     readonly property string logo: os.LOGO ?? `distributor-logo-${os.ID ?? "linux"}`
-    readonly property bool nixos: os.ID === "nixos"
 
     property var facts: ({})
     property real uptimeSeconds: 0
@@ -55,7 +54,7 @@ Singleton {
         return remote.replace(/\.git$/, "");
     }
 
-    readonly property var rows: [["OS", distro], ["Kernel", facts.kernel], ["Host", facts.host], ["Uptime", uptime], ["Installed", installed], ["CPU", facts.cpu], ["GPU", facts.gpu], ["Memory", SystemStats.memoryTotalGiB ? `${SystemStats.memoryTotalGiB.toFixed(1)} GiB` : ""], ["Displays", displays], ["Packages", facts.packages], ["Hyprland", facts.hyprland], ["Quickshell", facts.quickshell], ["yonux", facts.yonux], ["Generation", nixos ? facts.generation : ""], ["Nixpkgs", nixos ? facts.nixpkgs : ""]].filter(row => row[1])
+    readonly property var rows: [["OS", distro], ["Kernel", facts.kernel], ["Host", facts.host], ["Uptime", uptime], ["Installed", installed], ["CPU", facts.cpu], ["GPU", facts.gpu], ["Memory", SystemStats.memoryTotalGiB ? `${SystemStats.memoryTotalGiB.toFixed(1)} GiB` : ""], ["Displays", displays], ["Packages", facts.packages], ["Hyprland", facts.hyprland], ["Quickshell", facts.quickshell], ["yonux", facts.yonux]].filter(row => row[1])
 
     function refresh(): void {
         Hyprland.refreshMonitors();
@@ -111,13 +110,8 @@ Singleton {
             repo="$(dirname "$(readlink -f "$1/shell.qml")")"
             has git && echo "yonux=$(git -C "$repo" describe --tags --always --dirty 2>/dev/null)"
             has git && echo "repo=$(git -C "$repo" remote get-url origin 2>/dev/null)"
-            if [ -e /run/current-system ]; then
-                echo "generation=$(readlink /nix/var/nix/profiles/system 2>/dev/null | sed -n 's/.*system-\\([0-9]*\\)-link/\\1/p')"
-                has nixos-version && echo "nixpkgs=$(nixos-version --json 2>/dev/null | sed -n 's/.*"nixpkgsRevision":"\\([0-9a-f]\\{7\\}\\).*/\\1/p')"
-            fi
             packages=""
             count() { [ "$2" -gt 0 ] 2>/dev/null && packages="$packages, $2 ($1)"; }
-            [ -e /run/current-system ] && has nix-store && count nix "$(nix-store -qR /run/current-system 2>/dev/null | wc -l)"
             has pacman && count pacman "$(pacman -Qq 2>/dev/null | wc -l)"
             has rpm && count rpm "$(rpm -qa 2>/dev/null | wc -l)"
             has dpkg-query && count dpkg "$(dpkg-query -f '.\\n' -W 2>/dev/null | wc -l)"

@@ -48,11 +48,9 @@ func DefaultAppImageDirs() (AppImageDirs, error) {
 
 // SyncAppImages writes a desktop entry, with the icon and metadata embedded in the
 // AppImage, for every *.AppImage in dirs.Source, and removes the entries of AppImages
-// that are no longer there. Entries newer than their AppImage are left alone. launcher
-// is the argv prefix that runs an AppImage (["appimage-run"] on NixOS); empty runs the
-// file directly. A broken AppImage is reported in the returned error after the others
-// are synced.
-func SyncAppImages(dirs AppImageDirs, launcher []string) error {
+// that are no longer there. Entries newer than their AppImage are left alone. A broken
+// AppImage is reported in the returned error after the others are synced.
+func SyncAppImages(dirs AppImageDirs) error {
 	entries, err := os.ReadDir(dirs.Source)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -66,7 +64,7 @@ func SyncAppImages(dirs AppImageDirs, launcher []string) error {
 		path := filepath.Join(dirs.Source, entry.Name())
 		id := appImageID(path)
 		keep[id] = true
-		if err := syncAppImage(dirs, path, id, launcher); err != nil {
+		if err := syncAppImage(dirs, path, id); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", entry.Name(), err))
 		}
 	}
@@ -81,7 +79,7 @@ func appImageID(path string) string {
 	return hex.EncodeToString(sum[:6])
 }
 
-func syncAppImage(dirs AppImageDirs, path, id string, launcher []string) error {
+func syncAppImage(dirs AppImageDirs, path, id string) error {
 	desktopPath := filepath.Join(dirs.Applications, appImagePrefix+id+".desktop")
 	source, err := os.Stat(path)
 	if err != nil {
@@ -110,7 +108,7 @@ func syncAppImage(dirs AppImageDirs, path, id string, launcher []string) error {
 	if err := os.MkdirAll(dirs.Applications, 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(desktopPath, rewriteDesktopEntry(desktop, path, iconPath, launcher))
+	return writeAtomic(desktopPath, rewriteDesktopEntry(desktop, path, iconPath))
 }
 
 // appImage is a type 2 AppImage: an ELF runtime followed by a SquashFS image, read
@@ -258,10 +256,10 @@ func desktopEntryValue(desktop []byte, key string) string {
 }
 
 // rewriteDesktopEntry keeps the [Desktop Entry] group of the AppImage's desktop file
-// and points it at the AppImage: Exec runs it through launcher with the original
-// arguments and field codes, Icon is the extracted icon. Desktop actions are dropped
-// because their Exec lines refer to binaries inside the image.
-func rewriteDesktopEntry(desktop []byte, appImagePath, iconPath string, launcher []string) []byte {
+// and points it at the AppImage while retaining the original arguments and field
+// codes. Desktop actions are dropped because their Exec lines refer to binaries
+// inside the image.
+func rewriteDesktopEntry(desktop []byte, appImagePath, iconPath string) []byte {
 	var out bytes.Buffer
 	group := ""
 	args := ""
@@ -291,12 +289,7 @@ func rewriteDesktopEntry(desktop []byte, appImagePath, iconPath string, launcher
 		}
 	}
 
-	argv := append(append([]string{}, launcher...), appImagePath)
-	quoted := make([]string, len(argv))
-	for i, arg := range argv {
-		quoted[i] = quoteExecArgument(arg)
-	}
-	exec := strings.Join(quoted, " ")
+	exec := quoteExecArgument(appImagePath)
 	if args != "" {
 		exec += " " + args
 	}

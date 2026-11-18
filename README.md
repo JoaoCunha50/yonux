@@ -12,66 +12,21 @@ A Quickshell desktop shell and Hyprland configuration, with Material styling and
 
 - **Bar:** workspaces, system tray, clock, CPU, memory, disk, temperature, battery, network and audio.
 - **Launcher:** search and launch desktop applications and the AppImages in `~/Applications`.
+- **Clipboard:** `Super+V` overlay over the `cliphist` history with search, image thumbnails, per-entry delete and clear all.
 - **Control center:** audio controls, notifications and desktop toggles.
 - **Notifications:** pop-up notifications and notification history.
 - **Wallpaper and colours:** wallpaper background and Matugen palettes for the shell and other applications.
 - **Settings:** shell appearance, bar layout and Hyprland preferences.
 - **Power menu:** session and power actions; locking and idle management use Hyprlock and Hypridle.
-- **Hyprland configuration:** window rules, keybindings, screenshots, clipboard history and night light.
+- **Hyprland configuration:** window rules, keybindings, screenshots, clipboard capture and night light.
 
 ## Installation
 
-Yonux is developed on NixOS with Hyprland and Quickshell. The Hyprland configuration
-uses the Lua API (`hyprland.lua`); it needs a Hyprland build supporting that API.
+Yonux targets CachyOS and Arch Linux with Hyprland and Quickshell. The Hyprland
+configuration uses the Lua API (`hyprland.lua`); it needs a Hyprland build
+supporting that API.
 
-### NixOS
-
-Add the repository to your system flake:
-
-```nix
-# inputs
-yonux-shell = {
-  url = "github:joaocunha50/yonux-shell";
-  inputs.nixpkgs.follows = "nixpkgs";
-};
-```
-
-Include its module in your `nixosSystem.modules` list:
-
-```nix
-inputs.yonux-shell.nixosModules.default
-```
-
-The module installs Quickshell and the desktop utilities, enables Hyprland with
-UWSM, NetworkManager, PipeWire/WirePlumber, Bluetooth, UPower, the power profiles
-service, Hyprlock and Hypridle. It also configures GTK, fonts, cursors, keyring,
-removable storage, AppImage support, Gamescope and GameMode. It includes Steam
-cursor configuration, but does not enable Steam itself.
-
-This is an opinionated desktop module: inspect [nix/yonux.nix](nix/yonux.nix)
-before importing it into an existing system. Your login user needs membership in
-`networkmanager` to manage connections without administrator authentication.
-
-Quickshell defaults to `pkgs.quickshell`. To use a different build, set:
-
-```nix
-programs.yonux.package = inputs.quickshell.packages.${pkgs.stdenv.hostPlatform.system}.default;
-```
-
-If your system already installs that package separately, move its selection here
-and remove the separate package-list entry to keep one Quickshell version.
-NetworkManager and PipeWire declarations can also be centralised in this module;
-remove conflicting audio or network configuration before rebuilding.
-
-For a local checkout, replace the input URL with `path:/absolute/path/to/yonux-shell`.
-After editing the checkout, update that input in your system flake before rebuilding:
-
-```sh
-sudo nix flake update yonux-shell --flake /etc/nixos
-sudo nixos-rebuild switch --flake /etc/nixos#YOUR_HOST
-```
-
-### CachyOS / Arch Linux package
+### CachyOS / Arch Linux
 
 The package recipe is kept in
 [`packaging/aur/yonux-git`](packaging/aur/yonux-git). It has not been
@@ -99,6 +54,20 @@ that are not yet managed are backed up under `$XDG_STATE_HOME/yonux/backups/`;
 the ownership manifest records their original locations. Reapplying does not
 create duplicate backups. `hypr/user.lua` and unrelated files are preserved.
 After upgrading the package, run `yonux apply` to refresh the copies.
+
+If `yonux dev-apply` previously selected a checkout, installing or upgrading the
+package does not silently switch sources: `~/.local/bin` still takes precedence.
+After `makepkg -si` succeeds, run:
+
+```sh
+/usr/bin/yonux use-package
+```
+
+The command validates `/usr/bin/yonux` and `/usr/share/yonux`, asks the packaged
+CLI to apply those assets, then removes the checkout source record and the
+`yonux`/`yonux-ipc` binaries installed in `~/.local/bin`. Failure to apply the
+package or clean the local binaries keeps the checkout selected. It never runs
+`makepkg`, a package manager, or a network operation.
 
 The supported package versions start at
 [`hyprland` 0.57.1](https://archlinux.org/packages/extra/x86_64/hyprland/),
@@ -141,7 +110,6 @@ Dependencies:
 - [`lm_sensors`](https://github.com/lm-sensors/lm-sensors)
 - [`wl-clipboard`](https://github.com/bugaevc/wl-clipboard)
 - [`cliphist`](https://github.com/sentriz/cliphist)
-- [`fuzzel`](https://codeberg.org/dnkl/fuzzel)
 - [`grim`](https://gitlab.freedesktop.org/emersion/grim)
 - [`slurp`](https://github.com/emersion/slurp)
 - [`libnotify`](https://gitlab.gnome.org/GNOME/libnotify)
@@ -188,9 +156,8 @@ GNOME Keyring, and starts the `hyprpolkitagent` user service; ensure that servic
 is available or adapt [autostart.lua](yonux/hypr/modules/autostart.lua) to your installation.
 Configure desktop portals and keyring session integration for your distribution.
 
-To match the remaining NixOS desktop integrations, also configure Bluetooth
-(BlueZ), power-profiles-daemon, AppImage support, Gamescope and GameMode. `btop`
-is included by the NixOS module as a manual monitoring utility.
+Bluetooth (BlueZ), power-profiles-daemon, Gamescope and GameMode are optional
+integrations; configure the ones you use through your distribution.
 
 Continue with **Apply the configuration** below, then log into Hyprland. You can
 check the main dependencies with `qs --version`, `sensors -j` and `wpctl status`.
@@ -211,16 +178,15 @@ checkout. It builds the `yonux` CLI and the `yonux-ipc` helper into
 through the same composition and backups as `yonux install`. After success the
 clone is recorded as the source; later `yonux apply` reads it. A failed run
 keeps the previous source record. Changes to Go require another `dev-apply`;
-QML and configuration changes need only `yonux apply`.
+QML and configuration changes need only `yonux apply`. To return to an already
+installed package, run `/usr/bin/yonux use-package` as described above.
 The installer supplies the user configuration; packages and services must be
-provided by either the NixOS module or the manual steps above.
+provided by the manual steps above.
 
 The default application bindings expect Ghostty, Zen Browser via Flatpak,
-Nautilus, Vesktop and Spotify. Nautilus is provided by the module; install the
-other applications yourself or change their bindings. The module also makes
-Ghostty the terminal `xdg-terminal-exec` uses for terminal applications and
-shortcuts; on other systems list `com.mitchellh.ghostty.desktop` in
-`~/.config/xdg-terminals.list`.
+Nautilus, Vesktop and Spotify; install them or change their bindings. To make
+Ghostty the terminal used by `xdg-terminal-exec`, list
+`com.mitchellh.ghostty.desktop` in `~/.config/xdg-terminals.list`.
 
 ## Usage
 
@@ -239,14 +205,13 @@ qs -c yonux ipc call wallpaper get
 
 ### AppImages
 
-Put AppImages in `~/Applications`; they don't have to be executable. When the
-shell starts and each time the launcher opens, `yonux-ipc appimages` reads each
-AppImage's embedded desktop file and icon with `unsquashfs`. It writes
+Put executable AppImages in `~/Applications`. When the shell starts and each
+time the launcher opens, `yonux-ipc appimages` reads each AppImage's embedded
+desktop file and icon with `unsquashfs`. It writes
 `yonux-appimage-<id>.desktop` to `~/.local/share/applications` and the icon to
 `~/.local/share/yonux/appimages/`, so the launcher and the shortcut editor list
 the app under its own name and icon. Removing the AppImage removes both files on
-the next sync. Entries launch through `appimage-run` when it is installed (as on
-NixOS); otherwise they run the file directly, which must then be executable.
+the next sync. Entries launch the AppImage directly.
 
 ### Keybindings
 
@@ -359,9 +324,8 @@ was originally enabled. They do not restart the shell or portals.
 ## FAQ
 
 **Can I use another distribution?**
-Yes, follow [Manual installation](#manual-installation). Automated dependency
-and service setup is currently provided through NixOS only; on other distributions,
-install the dependencies and configure the services yourself.
+The manual installation is distribution-independent, but automated package
+setup and CI currently target CachyOS and Arch Linux.
 
 **Why is the temperature indicator missing?**
 Run `sensors -j` and check for supported CPU labels. Installing `lm_sensors`

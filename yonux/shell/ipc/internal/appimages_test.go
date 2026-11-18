@@ -26,12 +26,12 @@ Exec=AppRun --new
 `
 
 func TestRewriteDesktopEntry(t *testing.T) {
-	got := string(rewriteDesktopEntry([]byte(testDesktop), `/apps/My $App 100%.AppImage`, "/icons/x.png", []string{"appimage-run"}))
+	got := string(rewriteDesktopEntry([]byte(testDesktop), `/apps/My $App 100%.AppImage`, "/icons/x.png"))
 	want := `[Desktop Entry]
 Name=Sample
 Name[pt]=Exemplo
 Type=Application
-Exec="appimage-run" "/apps/My \\$App 100%%.AppImage" --flag %U
+Exec="/apps/My \\$App 100%%.AppImage" --flag %U
 Icon=/icons/x.png
 X-Yonux-AppImage=/apps/My $App 100%.AppImage
 `
@@ -113,7 +113,7 @@ func TestSyncAppImages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := SyncAppImages(dirs, nil)
+	err := SyncAppImages(dirs)
 	if err == nil || !strings.Contains(err.Error(), "broken.AppImage") {
 		t.Fatalf("SyncAppImages error = %v; want the broken AppImage reported", err)
 	}
@@ -137,7 +137,7 @@ func TestSyncAppImages(t *testing.T) {
 	if err := os.Remove(sample); err != nil {
 		t.Fatal(err)
 	}
-	SyncAppImages(dirs, nil)
+	SyncAppImages(dirs)
 	for _, path := range []string{desktopPath, icon} {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("%s survived the removal of its AppImage", path)
