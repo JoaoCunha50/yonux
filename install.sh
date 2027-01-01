@@ -1,26 +1,10 @@
 #!/usr/bin/env bash
-# Link this repo into place:
-#   ~/.config/hypr              -> yonux/hypr/
-#   ~/.config/quickshell/yonux  -> yonux/shell/quickshell/ (run it with `qs -c yonux`)
-# An existing non-symlink target is moved aside to <name>.bak-<timestamp>.
+# Apply this clone with `yonux dev-apply`: builds yonux and yonux-ipc into
+# ~/.local/bin, copies hypr/ and quickshell/yonux/ into ~/.config, materializes
+# Matugen, and records this clone as the source. Needs Go; no installed yonux.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-config="${XDG_CONFIG_HOME:-$HOME/.config}"
-stamp="$(date +%Y%m%d-%H%M%S)"
-
-link() {
-  local src=$1 dst=$2
-  mkdir -p "$(dirname "$dst")"
-  if [[ -L $dst ]]; then
-    rm "$dst"
-  elif [[ -e $dst ]]; then
-    mv "$dst" "$dst.bak-$stamp"
-    echo "backed up $dst -> $dst.bak-$stamp"
-  fi
-  ln -s "$src" "$dst"
-  echo "linked $dst -> $src"
-}
-
-link "$repo/yonux/hypr" "$config/hypr"
-link "$repo/yonux/shell/quickshell" "$config/quickshell/yonux"
+command -v go >/dev/null || { echo "go is required to apply yonux" >&2; exit 1; }
+cd "$repo/yonux/cli"
+exec go run ./cmd dev-apply --from "$repo"

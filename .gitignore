@@ -1,4 +1,10 @@
-.direnv
 yonux/hypr/user.lua
 yonux/shell/quickshell/.qmlls.ini
 docs/
+/packaging/arch/pkg/
+/packaging/arch/src/
+/packaging/arch/yonux/
+/packaging/arch/*.pkg.tar.*
+/packaging/aur/yonux-git/pkg/
+/packaging/aur/yonux-git/src/
+/packaging/aur/yonux-git/yonux/

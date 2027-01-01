@@ -16,4 +16,5 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("mkdir -p ~/.cache/yonux && touch ~/.cache/yonux/hyprlock-colors.conf")
 
     hl.exec_cmd(paths.qs)
+    hl.exec_cmd([[PATH="$HOME/.local/bin:$PATH" yonux app-images migrate || notify-send "Yonux" "Some AppImages could not be migrated. Run yonux app-images migrate for details."]])
 end)

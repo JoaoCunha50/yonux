@@ -11,65 +11,89 @@ A Quickshell desktop shell and Hyprland configuration, with Material styling and
 ## Components
 
 - **Bar:** workspaces, system tray, clock, CPU, memory, disk, temperature, battery, network and audio.
-- **Launcher:** search and launch desktop applications.
+- **Launcher:** search and launch desktop applications and the AppImages in `~/Applications`.
+- **Clipboard:** `Super+V` overlay over the `cliphist` history with search, image thumbnails, per-entry delete and clear all.
 - **Control center:** audio controls, notifications and desktop toggles.
 - **Notifications:** pop-up notifications and notification history.
 - **Wallpaper and colours:** wallpaper background and Matugen palettes for the shell and other applications.
 - **Settings:** shell appearance, bar layout and Hyprland preferences.
 - **Power menu:** session and power actions; locking and idle management use Hyprlock and Hypridle.
-- **Hyprland configuration:** window rules, keybindings, screenshots, clipboard history and night light.
+- **Hyprland configuration:** window rules, keybindings, screenshots, clipboard capture and night light.
 
 ## Installation
 
-Yonux is developed on NixOS with Hyprland and Quickshell. The Hyprland configuration
-uses the Lua API (`hyprland.lua`); it needs a Hyprland build supporting that API.
+Yonux targets CachyOS and Arch Linux with Hyprland and Quickshell. The Hyprland
+configuration uses the Lua API (`hyprland.lua`); it needs a Hyprland build
+supporting that API.
 
-### NixOS
+### CachyOS / Arch Linux
 
-Add the repository to your system flake:
-
-```nix
-# inputs
-yonux-shell = {
-  url = "github:joaocunha50/yonux-shell";
-  inputs.nixpkgs.follows = "nixpkgs";
-};
-```
-
-Include its module in your `nixosSystem.modules` list:
-
-```nix
-inputs.yonux-shell.nixosModules.default
-```
-
-The module installs Quickshell and the desktop utilities, enables Hyprland with
-UWSM, NetworkManager, PipeWire/WirePlumber, Bluetooth, UPower, the power profiles
-service, Hyprlock and Hypridle. It also configures GTK, fonts, cursors, keyring,
-removable storage, AppImage support, Gamescope and GameMode. It includes Steam
-cursor configuration, but does not enable Steam itself.
-
-This is an opinionated desktop module: inspect [nix/yonux.nix](nix/yonux.nix)
-before importing it into an existing system. Your login user needs membership in
-`networkmanager` to manage connections without administrator authentication.
-
-Quickshell defaults to `pkgs.quickshell`. To use a different build, set:
-
-```nix
-programs.yonux.package = inputs.quickshell.packages.${pkgs.stdenv.hostPlatform.system}.default;
-```
-
-If your system already installs that package separately, move its selection here
-and remove the separate package-list entry to keep one Quickshell version.
-NetworkManager and PipeWire declarations can also be centralised in this module;
-remove conflicting audio or network configuration before rebuilding.
-
-For a local checkout, replace the input URL with `path:/absolute/path/to/yonux-shell`.
-After editing the checkout, update that input in your system flake before rebuilding:
+The package recipe is kept in
+[`packaging/aur/yonux-git`](packaging/aur/yonux-git). It has not been
+published to the AUR; build it locally rather than assuming an AUR helper can
+install it:
 
 ```sh
-sudo nix flake update yonux-shell --flake /etc/nixos
-sudo nixos-rebuild switch --flake /etc/nixos#YOUR_HOST
+sudo pacman -Syu --needed base-devel git
+git clone --branch development https://github.com/JoaoCunha50/yonux.git
+cd yonux/packaging/aur/yonux-git
+makepkg -si
+yonux install
 ```
+
+Run `makepkg` and `yonux install` as your regular user, not root; `makepkg -si`
+requests elevation only for package operations. The recipe builds both Go
+commands and installs `/usr/bin/yonux`, `/usr/bin/yonux-ipc`, and the Hyprland,
+Quickshell, Matugen and portal assets under `/usr/share/yonux` from the same
+`development` revision. Only Git and Go (at least 1.26.10) are additional build
+dependencies beyond Arch's standard `base-devel` environment. Package installation
+and upgrade hooks never write to a user's home directory.
+
+`yonux install` composes copies into your configuration roots. Existing files
+that are not yet managed are backed up under `$XDG_STATE_HOME/yonux/backups/`;
+the ownership manifest records their original locations. Reapplying does not
+create duplicate backups. `hypr/user.lua` and unrelated files are preserved.
+Package upgrades refresh these copies automatically. Run `yonux status` to see
+the active source and installed package version, or `yonux reload` to refresh
+the selected configuration manually.
+
+If `yonux dev-apply` previously selected a checkout, installing or upgrading the
+package does not silently switch sources: `~/.local/bin` still takes precedence.
+After `makepkg -si` succeeds, run:
+
+```sh
+yonux use-package
+```
+
+The command validates `/usr/bin/yonux` and `/usr/share/yonux`, asks the packaged
+CLI to apply those assets, then removes the checkout source record and the
+`yonux`/`yonux-ipc` binaries installed in `~/.local/bin`. Failure to apply the
+package or clean the local binaries keeps the checkout selected. It never runs
+`makepkg`, a package manager, or a network operation.
+
+The supported package versions start at
+[`hyprland` 0.57.1](https://archlinux.org/packages/extra/x86_64/hyprland/),
+[`quickshell` 0.3.2](https://archlinux.org/packages/extra/x86_64/quickshell/), and
+[`matugen` 4.2.0](https://archlinux.org/packages/extra/x86_64/matugen/).
+The recipe includes the runtime utilities listed below, including PipeWire,
+WirePlumber, `xdg-desktop-portal`, `xdg-desktop-portal-hyprland` and
+`xdg-desktop-portal-gtk`. Keep both portal backends: Hyprland handles screencasting
+and GTK provides file pickers; other desktop portal packages can coexist.
+Enable NetworkManager and UPower, and start PipeWire and WirePlumber in your user
+session using the distribution's service setup. Install the fonts and cursor
+theme below separately if desired, and review the default application bindings.
+UWSM is optional; a normal Hyprland session is supported.
+
+The package supplies Hyprland and GTK portal backends. Yonux applies a
+Hyprland-specific `xdg-desktop-portal/hyprland-portals.conf`, selecting Hyprland
+for screen capture and GTK for file selection without changing other desktops.
+After the first installation, start a fresh Hyprland session before testing
+screen sharing. Both plain Hyprland and UWSM-managed sessions are supported.
+If capture fails, inspect `journalctl --user -b -u xdg-desktop-portal
+-u xdg-desktop-portal-hyprland`; a running service alone does not prove that
+capture works. Test source selection and transmitted video in Discord and a
+browser. Applying configuration never interrupts existing shares by restarting
+the portal services.
 
 ### Manual installation
 
@@ -88,7 +112,6 @@ Dependencies:
 - [`lm_sensors`](https://github.com/lm-sensors/lm-sensors)
 - [`wl-clipboard`](https://github.com/bugaevc/wl-clipboard)
 - [`cliphist`](https://github.com/sentriz/cliphist)
-- [`fuzzel`](https://codeberg.org/dnkl/fuzzel)
 - [`grim`](https://gitlab.freedesktop.org/emersion/grim)
 - [`slurp`](https://github.com/emersion/slurp)
 - [`libnotify`](https://gitlab.gnome.org/GNOME/libnotify)
@@ -99,7 +122,9 @@ Dependencies:
 - [`hyprpolkitagent`](https://github.com/hyprwm/hyprpolkitagent)
 - [`hyprlock`](https://github.com/hyprwm/hyprlock)
 - [`hypridle`](https://github.com/hyprwm/hypridle)
+- [`squashfs-tools`](https://github.com/plougher/squashfs-tools) (AppImages in the launcher)
 - [`nautilus`](https://gitlab.gnome.org/GNOME/nautilus)
+- [`nautilus-python`](https://gitlab.gnome.org/GNOME/nautilus-python) (Install with Yonux)
 - [`gvfs`](https://gitlab.gnome.org/GNOME/gvfs)
 - [`udisks2`](https://github.com/storaged-project/udisks)
 - [`gnome-keyring`](https://gitlab.gnome.org/GNOME/gnome-keyring)
@@ -134,46 +159,45 @@ GNOME Keyring, and starts the `hyprpolkitagent` user service; ensure that servic
 is available or adapt [autostart.lua](yonux/hypr/modules/autostart.lua) to your installation.
 Configure desktop portals and keyring session integration for your distribution.
 
-To match the remaining NixOS desktop integrations, also configure Bluetooth
-(BlueZ), power-profiles-daemon, AppImage support, Gamescope and GameMode. `btop`
-is included by the NixOS module as a manual monitoring utility.
+Bluetooth (BlueZ), power-profiles-daemon, Gamescope and GameMode are optional
+integrations; configure the ones you use through your distribution.
 
-Continue with **Link the configuration** below, then log into Hyprland. You can
+Continue with **Apply the configuration** below, then log into Hyprland. You can
 check the main dependencies with `qs --version`, `sensors -j` and `wpctl status`.
 
-### Link the configuration
+### Apply the configuration
 
 Clone the repository and run the installer from its root:
 
 ```sh
-git clone https://github.com/joaocunha50/yonux-shell.git
-cd yonux-shell
+git clone --branch development https://github.com/JoaoCunha50/yonux.git
+cd yonux
 ./install.sh
 ```
 
-The installer links `yonux/hypr/` to `~/.config/hypr` and `yonux/shell/quickshell/` to
-`~/.config/quickshell/yonux`. Existing directories or files are moved to
-`*.bak-<timestamp>`; existing symlinks are replaced. Keep the checkout in place.
+The installer needs Go and runs `yonux dev-apply --from <clone root>` from the
+checkout. It builds the `yonux` CLI and the `yonux-ipc` helper into
+`~/.local/bin` and applies Hyprland, Quickshell, Matugen and portal configuration
+through the same composition and backups as `yonux install`. After success the
+clone is recorded as the source; later `yonux reload` reads it. A failed run
+keeps the previous source record. Changes to Go require another `dev-apply`;
+QML and configuration changes need only `yonux reload`. To return to an already
+installed package, run `yonux use-package` as described above.
 The installer supplies the user configuration; packages and services must be
-provided by either the NixOS module or the manual steps above.
+provided by the manual steps above.
 
 The default application bindings expect Ghostty, Zen Browser via Flatpak,
-Nautilus, Vesktop and Spotify. Nautilus is provided by the module; install the
-other applications yourself or change their bindings.
+Nautilus, Vesktop and Spotify; install them or change their bindings. To make
+Ghostty the terminal used by `xdg-terminal-exec`, list
+`com.mitchellh.ghostty.desktop` in `~/.config/xdg-terminals.list`.
 
 ## Usage
 
 Start a Hyprland session to launch the shell automatically, or run:
 
 ```sh
-QML_IMPORT_PATH=~/.config/quickshell qs -c yonux
+qs -c yonux
 ```
-
-Each shell folder is a QML module named after its path (`import yonux.theme`,
-`import yonux.modules.bar`), declared by the `qmldir` file in that folder. Qt
-finds them through the `~/.config/quickshell/yonux` link, so `~/.config/quickshell`
-must be on `QML_IMPORT_PATH`; the Hyprland autostart sets it. Add new QML files
-to their folder's `qmldir`, and give a new folder its own `qmldir`.
 
 Set or query the wallpaper through IPC:
 
@@ -181,6 +205,16 @@ Set or query the wallpaper through IPC:
 qs -c yonux ipc call wallpaper set /absolute/path/to/image.png
 qs -c yonux ipc call wallpaper get
 ```
+
+### AppImages
+
+Put executable AppImages in `~/Applications`. When the shell starts and each
+time the launcher opens, `yonux-ipc appimages` reads each AppImage's embedded
+desktop file and icon with `unsquashfs`. It writes
+`yonux-appimage-<id>.desktop` to `~/.local/share/applications` and the icon to
+`~/.local/share/yonux/appimages/`, so the launcher and the shortcut editor list
+the app under its own name and icon. Removing the AppImage removes both files on
+the next sync. Entries launch the AppImage directly.
 
 ### Keybindings
 
@@ -231,13 +265,29 @@ are saved under `$XDG_CONFIG_HOME/yonux` (normally `~/.config/yonux`):
 | `hypr.json`    | Hyprland preferences        |
 | `hyprland.lua` | Generated Hyprland settings |
 
-Put machine-specific Hyprland overrides in `yonux/hypr/user.lua`. This file is ignored
-by Git and loaded last, after generated settings.
+Put machine-specific Hyprland overrides in `~/.config/hypr/user.lua`. It is
+loaded last, after generated settings, and `./install.sh` keeps it.
 
 ### Colours
 
-[Colors.qml](yonux/shell/quickshell/theme/Colors.qml) runs Matugen when the wallpaper or palette
-settings change, using [config.toml](yonux/shell/quickshell/matugen/config.toml).
+[Colors.qml](yonux/shell/quickshell/theme/Colors.qml) calls `yonux-ipc theme` when the wallpaper
+or palette settings change, which runs Matugen with `~/.config/yonux/matugen/config.toml`, laid there from
+[yonux/shell/matugen/](yonux/shell/matugen/config.toml) by `yonux materialize`.
+
+To change a template or the config, put your version at the same path under
+`~/.config/yonux/user_preferences/matugen/` (for example
+`user_preferences/matugen/templates/fish-colors.fish`) and run `materialize` again.
+Your file wins over the default, and a new file there adds a template. Delete it
+to get the default back. Files in `~/.config/yonux/matugen/` are managed output:
+`materialize` replaces them with the selected base or preference file, and removes
+them when neither source exists, even if the active file was edited. It never
+copies those edits into `user_preferences`.
+
+Keep Matugen customizations in `user_preferences/matugen/`. `materialize` takes
+the base from `YONUX_BASE` for that run when set, else from the clone recorded by
+`yonux dev-apply`, else from the installed package; a recorded clone that is gone
+is an error. Hyprland's `~/.config/hypr/user.lua` remains a dedicated
+personalization file and is never owned or overwritten by the composer.
 
 | Application      | Generated output                             |
 | ---------------- | -------------------------------------------- |
@@ -245,11 +295,13 @@ settings change, using [config.toml](yonux/shell/quickshell/matugen/config.toml)
 | Fish             | `~/.config/fish/conf.d/zz-yonux-colors.fish` |
 | Hyprlock         | `~/.cache/yonux/hyprlock-colors.conf`        |
 | Ghostty          | `~/.config/ghostty/yonux-colors`             |
+| Tmux             | `~/.config/tmux/yonux-colors.conf`           |
 
 Hyprland and Hyprlock include their generated files through the supplied
-configuration. Include the Ghostty output in your Ghostty configuration to use
-it. The templates reload Hyprland and Ghostty and notify existing Fish sessions
-of colour changes. Add templates and entries in `config.toml` to theme more applications.
+configuration. Include the Ghostty and Tmux outputs in their respective
+configurations to use them. The templates reload Hyprland, Ghostty and running
+Tmux servers, and notify existing Fish sessions of colour changes. Add templates
+and entries in `config.toml` to theme more applications.
 
 ### Fonts and sensors
 
@@ -263,18 +315,11 @@ CPU package/die reading, preferring `Tdie` over `Tctl` per chip. It recognises
 `Package id N`, `Tdie` and `Tctl` labels; custom labels or unsupported hardware
 may require adapting the selection. Without a valid reading, the indicator is hidden.
 
-## Updating
-
-Pull changes into the checkout to update the linked configuration. If using the
-NixOS flake module, update the `yonux-shell` input and rebuild the system as well.
-Restart the shell or log into a fresh Hyprland session as needed.
-
 ## FAQ
 
 **Can I use another distribution?**
-Yes, follow [Manual installation](#manual-installation). Automated dependency
-and service setup is currently provided through NixOS only; on other distributions,
-install the dependencies and configure the services yourself.
+The manual installation is distribution-independent, but automated package
+setup and CI currently target CachyOS and Arch Linux.
 
 **Why is the temperature indicator missing?**
 Run `sensors -j` and check for supported CPU labels. Installing `lm_sensors`

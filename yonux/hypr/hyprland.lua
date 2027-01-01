@@ -1,6 +1,3 @@
--- yonux Hyprland config. Lives in yonux/hypr in the yonux-shell repo and is symlinked to
--- ~/.config/hypr (see install.sh). Each concern is its own module
-
 local function optional(mod)
     if package.searchpath == nil or package.searchpath(mod, package.path) then
         local ok, err = pcall(require, mod)

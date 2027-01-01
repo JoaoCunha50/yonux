@@ -1,10 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Services.SystemTray
-import Quickshell.Widgets
-import yonux.theme
-import yonux.components
-import yonux.modules.bar.tray
+import qs.theme
+import qs.components
+import qs.modules.bar.tray
 
 ShellButton {
     id: root
@@ -40,10 +39,13 @@ ShellButton {
         }
     }
 
-    IconImage {
+    AppIcon {
         anchors.centerIn: parent
-        implicitSize: 20
-        source: root.modelData.icon
+        width: 20
+        height: 20
+        iconSource: root.modelData.icon
+        appId: root.modelData.id
+        appTitle: root.modelData.title
     }
 
     onClicked: mouse => {

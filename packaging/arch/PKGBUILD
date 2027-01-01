@@ -1,0 +1,98 @@
+# Maintainer: Yonux contributors
+pkgname=yonux
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Hyprland and Quickshell desktop configuration with the Yonux CLI'
+arch=('x86_64')
+url='https://github.com/JoaoCunha50/yonux'
+license=('MIT')
+depends=(
+  'hyprland>=0.57.1'
+  'quickshell>=0.3.2'
+  'matugen>=4.2.0'
+  'networkmanager'
+  'glibc'
+  'pipewire'
+  'wireplumber'
+  'upower'
+  'lm_sensors'
+  'wl-clipboard'
+  'cliphist'
+  'grim'
+  'slurp'
+  'libnotify'
+  'playerctl'
+  'brightnessctl'
+  'hyprpicker'
+  'hyprsunset'
+  'hyprpolkitagent'
+  'hyprlock'
+  'hypridle'
+  'squashfs-tools'
+  'nautilus'
+  'nautilus-python'
+  'gvfs'
+  'udisks2'
+  'gnome-keyring'
+  'dconf'
+  'glib2'
+  'adw-gtk-theme'
+  'adwaita-icon-theme'
+  'xdg-terminal-exec'
+  'xdg-desktop-portal'
+  'xdg-desktop-portal-hyprland'
+  'xdg-desktop-portal-gtk'
+)
+makedepends=('git' 'go>=1.26.10')
+optdepends=(
+  'uwsm: optional Hyprland session management'
+  'ghostty: default terminal binding'
+  'flatpak: default Zen Browser binding'
+  'ttf-jetbrains-mono-nerd: configured monospace font'
+  'bibata-cursor-theme: configured cursor theme'
+  'bluez: Bluetooth service'
+  'power-profiles-daemon: power profile service'
+  'gamescope: optional game session integration'
+  'gamemode: optional game performance integration'
+)
+conflicts=('yonux-git')
+install=yonux.install
+options=('!debug')
+source=("yonux::git+${url}.git#tag=v${pkgver}")
+sha256sums=('SKIP')
+
+build() {
+  export GOTOOLCHAIN=local
+  export CGO_ENABLED=1
+  cd "$srcdir/yonux/yonux/cli"
+  go build -trimpath -buildmode=pie -ldflags="-linkmode=external -extldflags '${LDFLAGS}'" -o "$srcdir/yonux-bin" ./cmd
+  cd "$srcdir/yonux/yonux/shell/ipc"
+  go build -trimpath -buildmode=pie -ldflags="-linkmode=external -extldflags '${LDFLAGS}'" -o "$srcdir/yonux-ipc-bin" ./cmd
+}
+
+package() {
+  install -Dm755 "$srcdir/yonux-bin" "$pkgdir/usr/bin/yonux"
+  install -Dm755 "$srcdir/yonux-ipc-bin" "$pkgdir/usr/bin/yonux-ipc"
+
+  cd "$srcdir/yonux"
+  # Only tracked assets from this checkout: no ignored files or local build output.
+  local file mode
+  while IFS= read -r -d '' file; do
+    case "$file" in
+      yonux/hypr/user.lua|*/.qmlls.ini) continue ;;
+    esac
+    mode=644
+    [[ -x "$file" ]] && mode=755
+    install -Dm"$mode" "$file" "$pkgdir/usr/share/yonux/${file#yonux/}"
+  done < <(git ls-files -z -- yonux/hypr yonux/shell/quickshell yonux/shell/matugen yonux/portals yonux/nautilus/yonux_appimage.py)
+
+  printf '%s-%s\n' "$pkgver" "$pkgrel" > "$pkgdir/usr/share/yonux/version"
+  local units="$pkgdir/usr/lib/systemd/user" unit
+  install -d "$units/default.target.wants"
+  for unit in yonux-reload.service yonux-reload.path; do
+    install -m644 "packaging/arch/$unit" "$units/$unit"
+    ln -s "../$unit" "$units/default.target.wants/$unit"
+  done
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

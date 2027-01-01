@@ -3,15 +3,17 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import yonux.theme
-import yonux.components
-import yonux.config
+import qs.theme
+import qs.components
+import qs.config
+import qs.services
 
 Overlay {
     id: root
     name: "launcher"
 
     onOpened: {
+        AppIcons.refresh();
         navigation.reset();
         searchField.forceActiveFocus();
     }
@@ -21,32 +23,11 @@ Overlay {
     onFilteredAppsChanged: navigation.reset()
 
     readonly property var filteredApps: {
-        let query = searchField.text.trim().toLowerCase();
-        let entries = DesktopEntries.applications.values;
-
-        if (entries.length === 0)
-            return [];
-
-        return entries.filter(app => !app.noDisplay).map(app => ({
-                    app,
-                    rank: matchRank(app, query)
-                })).filter(match => match.rank >= 0).sort((a, b) => a.rank - b.rank || a.app.name.localeCompare(b.app.name)).map(match => match.app);
-    }
-
-    function matchRank(app: DesktopEntry, query: string): int {
-        if (query === "")
-            return 0;
-
-        let name = app.name?.toLowerCase() ?? "";
-        if (name.startsWith(query))
-            return 0;
-        if (name.split(/[\s\-_.]+/).some(word => word.startsWith(query)))
-            return 1;
-        if (name.includes(query))
-            return 2;
-
-        let extra = [app.genericName, app.comment, ...(app.keywords ?? []), ...(app.command ?? [])].join(" ").toLowerCase();
-        return extra.includes(query) ? 3 : -1;
+        const entries = DesktopEntries.applications.values.filter(app => !app.noDisplay);
+        return Search.filter(entries, searchField.text, app => ({
+                    primary: app.name,
+                    secondary: [app.genericName, app.comment, ...(app.keywords ?? []), ...(app.command ?? [])]
+                }), (a, b) => a.name.localeCompare(b.name));
     }
 
     function launch(entry: DesktopEntry): void {
@@ -148,12 +129,11 @@ Overlay {
                 contentItem: RowLayout {
                     spacing: 14
 
-                    ShellImage {
+                    AppIcon {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
                         Layout.alignment: Qt.AlignVCenter
-                        source: delegateRoot.modelData.icon
-                        fallbackIcon.name: Icons.apps
+                        iconSource: delegateRoot.modelData.icon
                     }
 
                     UIText {

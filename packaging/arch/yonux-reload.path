@@ -1,0 +1,5 @@
+[Unit]
+Description=Watch for Yonux package upgrades
+
+[Path]
+PathChanged=/usr/share/yonux/version

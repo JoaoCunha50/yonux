@@ -8,10 +8,12 @@ create_bind("browser", hl.dsp.exec_cmd("flatpak run app.zen_browser.zen"), { des
 create_bind("fileManager", hl.dsp.exec_cmd("nautilus"), { description = "Open file manager" })
 create_bind("launcher", hl.dsp.global("yonux:launcher"), { description = "Toggle application launcher" })
 create_bind("colorPicker", hl.dsp.exec_cmd("hyprpicker -a"), { description = "Pick a colour" })
-create_bind("clipboard", hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"), { description = "Clipboard history" })
-create_bind("lock", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Lock the session" })
-create_bind("screenshotArea", hl.dsp.exec_cmd(paths.hypr .. "/scripts/screenshot area"), { description = "Screenshot an area" })
-create_bind("screenshotScreen", hl.dsp.exec_cmd(paths.hypr .. "/scripts/screenshot screen"), { description = "Screenshot the focused monitor" })
+create_bind("clipboard", hl.dsp.global("yonux:clipboard"), { description = "Clipboard history" })
+create_bind("lock", hl.dsp.exec_cmd("hyprlock"), { description = "Lock the session" })
+create_bind("screenshotArea", hl.dsp.exec_cmd(paths.hypr .. "/scripts/screenshot area"),
+    { description = "Screenshot an area" })
+create_bind("screenshotScreen", hl.dsp.exec_cmd(paths.hypr .. "/scripts/screenshot screen"),
+    { description = "Screenshot the focused monitor" })
 create_bind("gameMode", hl.dsp.exec_cmd(paths.hypr .. "/scripts/game-mode toggle"), { description = "Toggle game mode" })
 create_bind("controlCenter", hl.dsp.global("yonux:controlcenter"), { description = "Toggle control center" })
 create_bind("power", hl.dsp.global("yonux:power"), { description = "Toggle power menu" })
@@ -21,7 +23,8 @@ create_bind("exit", hl.dsp.exit(), { description = "Exit Hyprland" })
 -- Windows
 create_bind("closeWindow", hl.dsp.window.close(), { description = "Close window" })
 create_bind("fullscreen", hl.dsp.window.fullscreen({ mode = "fullscreen" }), { description = "Toggle fullscreen" })
-create_bind("clientFullscreen", hl.dsp.window.fullscreen_state({ internal = 0, client = 2, action = "toggle" }), { description = "Toggle client fullscreen" })
+create_bind("clientFullscreen", hl.dsp.window.fullscreen_state({ internal = 0, client = 2, action = "toggle" }),
+    { description = "Toggle client fullscreen" })
 create_bind("floating", function()
     hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
     hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 660, exact = true }))
@@ -86,10 +89,14 @@ create_bind("moveLeft", hl.dsp.window.move({ direction = "left" }), { descriptio
 create_bind("moveRight", hl.dsp.window.move({ direction = "right" }), { description = "Move window right" })
 create_bind("moveUp", hl.dsp.window.move({ direction = "up" }), { description = "Move window up" })
 create_bind("moveDown", hl.dsp.window.move({ direction = "down" }), { description = "Move window down" })
-create_bind("shrinkWidth", hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true, description = "Shrink window horizontally" })
-create_bind("growWidth", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true, description = "Grow window horizontally" })
-create_bind("shrinkHeight", hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true, description = "Shrink window vertically" })
-create_bind("growHeight", hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true, description = "Grow window vertically" })
+create_bind("shrinkWidth", hl.dsp.window.resize({ x = -40, y = 0, relative = true }),
+    { repeating = true, description = "Shrink window horizontally" })
+create_bind("growWidth", hl.dsp.window.resize({ x = 40, y = 0, relative = true }),
+    { repeating = true, description = "Grow window horizontally" })
+create_bind("shrinkHeight", hl.dsp.window.resize({ x = 0, y = -40, relative = true }),
+    { repeating = true, description = "Shrink window vertically" })
+create_bind("growHeight", hl.dsp.window.resize({ x = 0, y = 40, relative = true }),
+    { repeating = true, description = "Grow window vertically" })
 
 -- Move/resize with the mouse
 create_bind("dragWindow", hl.dsp.window.drag(), { mouse = true, description = "Drag window" })
@@ -98,22 +105,30 @@ create_bind("resizeWindow", hl.dsp.window.resize(), { mouse = true, description 
 -- Workspaces: Super+N focus, Super+Shift+N move and follow, Super+Alt+N move silently
 for i = 1, 10 do
     create_bind("workspace" .. i, hl.dsp.focus({ workspace = i }), { description = "Focus workspace " .. i })
-    create_bind("moveToWorkspace" .. i, hl.dsp.window.move({ workspace = i }), { description = "Move window to workspace " .. i })
-    create_bind("sendToWorkspace" .. i, hl.dsp.window.move({ workspace = i, follow = false }), { description = "Send window to workspace " .. i })
+    create_bind("moveToWorkspace" .. i, hl.dsp.window.move({ workspace = i }),
+        { description = "Move window to workspace " .. i })
+    create_bind("sendToWorkspace" .. i, hl.dsp.window.move({ workspace = i, follow = false }),
+        { description = "Send window to workspace " .. i })
 end
 create_bind("nextWorkspace", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace" })
 create_bind("previousWorkspace", hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
 -- Media, volume and brightness
-create_bind("volumeUp", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { description = "Raise volume", locked = true, repeating = true })
-create_bind("volumeDown", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { description = "Lower volume", locked = true, repeating = true })
-create_bind("mute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { description = "Mute audio", locked = true })
-create_bind("muteMicrophone", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { description = "Mute microphone", locked = true })
+create_bind("volumeUp", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
+    { description = "Raise volume", locked = true, repeating = true })
+create_bind("volumeDown", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
+    { description = "Lower volume", locked = true, repeating = true })
+create_bind("mute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+    { description = "Mute audio", locked = true })
+create_bind("muteMicrophone", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+    { description = "Mute microphone", locked = true })
 create_bind("playPause", hl.dsp.exec_cmd("playerctl play-pause"), { description = "Play or pause", locked = true })
 create_bind("pause", hl.dsp.exec_cmd("playerctl play-pause"), { description = "Pause playback", locked = true })
 create_bind("nextTrack", hl.dsp.exec_cmd("playerctl next"), { description = "Next track", locked = true })
 create_bind("previousTrack", hl.dsp.exec_cmd("playerctl previous"), { description = "Previous track", locked = true })
-create_bind("brightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { description = "Raise brightness", locked = true, repeating = true })
-create_bind("brightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { description = "Lower brightness", locked = true, repeating = true })
+create_bind("brightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),
+    { description = "Raise brightness", locked = true, repeating = true })
+create_bind("brightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),
+    { description = "Lower brightness", locked = true, repeating = true })
 
 keybindings.finish()

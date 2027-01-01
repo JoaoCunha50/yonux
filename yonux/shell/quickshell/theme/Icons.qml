@@ -47,6 +47,8 @@ QtObject {
     readonly property string clock: "schedule"
     readonly property string tray: "widgets"
     readonly property string copy: "content_copy"
+    readonly property string image: "image"
+    readonly property string trash: "delete"
     readonly property string openExternal: "open_in_new"
     readonly property string computer: "computer"
     readonly property string layout: "dashboard"
