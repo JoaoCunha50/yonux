@@ -5,7 +5,6 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.config
 import qs.services
-import qs.theme
 
 PanelWindow { // qmllint disable uncreatable-type
     id: root
