@@ -23,9 +23,11 @@ jobs:
     steps:
       - name: Install check dependencies
         run: pacman -Syu --noconfirm --needed git go quickshell qt6-declarative shellcheck
+
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
       - name: Check pull request target
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         env:
@@ -34,8 +36,10 @@ jobs:
         run: |
           [[ "$HEAD_REPOSITORY" == "$GITHUB_REPOSITORY" ]]
           [[ "$HEAD_BRANCH" == development || "$HEAD_BRANCH" == release/* ]]
+
       - name: Report Go version
         run: go version
+
       - name: Check Go (cli)
         working-directory: yonux/cli
         run: |
@@ -43,6 +47,7 @@ jobs:
           go vet ./...
           go test ./...
           go build -o "$RUNNER_TEMP/yonux" ./cmd
+
       - name: Check Go (ipc)
         working-directory: yonux/shell/ipc
         run: |
@@ -50,8 +55,10 @@ jobs:
           go vet ./...
           go test ./...
           go build -o "$RUNNER_TEMP/yonux-ipc" ./cmd
+
       - name: Check shell scripts
         run: git ls-files -z -- '*.sh' 'yonux/hypr/scripts/*' | xargs -0 -r shellcheck
+
       - name: Check QML
         run: |
           mkdir -p "$RUNNER_TEMP/qml"
