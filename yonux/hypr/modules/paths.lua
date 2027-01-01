@@ -4,6 +4,7 @@ local cache = os.getenv("XDG_CACHE_HOME") or (home .. "/.cache")
 
 return {
     hypr = config .. "/hypr",
+    hypr_preferences = config .. "/yonux/user_preferences/hypr",
     colors = cache .. "/yonux/hypr-colors.lua",
     settings = config .. "/yonux/hyprland.lua",
     keybindings = config .. "/yonux/keybindings.lua",

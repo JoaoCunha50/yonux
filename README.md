@@ -266,8 +266,18 @@ are saved under `$XDG_CONFIG_HOME/yonux` (normally `~/.config/yonux`):
 | `hypr.json`    | Hyprland preferences        |
 | `hyprland.lua` | Generated Hyprland settings |
 
-Put machine-specific Hyprland overrides in `~/.config/hypr/user.lua`. It is
-loaded last, after generated settings, and `yonux install` preserves it.
+Hyprland loads the base modules, then generated settings, then these optional files in order:
+
+1. `~/.config/yonux/user_preferences/hypr/user.lua` for overrides you want to keep with your Yonux preferences.
+2. `~/.config/hypr/user.lua` for machine-specific overrides. This file loads last and wins on conflicts.
+
+Yonux preserves both files on install, upgrade, and uninstall. If either fails
+to load, Yonux reports the file and error without skipping the other.
+
+To replace a whole Hyprland module, put your version at the matching path under
+`~/.config/yonux/user_preferences/hypr/`, for example `modules/decoration.lua`,
+then run `yonux reload`. This replaces the entire base module, so later updates
+to that module stay hidden until you remove the override and reload again.
 
 ### Colours
 
@@ -287,8 +297,7 @@ copies those edits into `user_preferences`.
 Keep Matugen customizations in `user_preferences/matugen/`. `materialize` takes
 the base from `YONUX_BASE` for that run when set, else from the clone recorded by
 `yonux dev-apply`, else from the installed package; a recorded clone that is gone
-is an error. Hyprland's `~/.config/hypr/user.lua` remains a dedicated
-personalization file and is never owned or overwritten by the composer.
+is an error.
 
 | Application      | Generated output                             |
 | ---------------- | -------------------------------------------- |

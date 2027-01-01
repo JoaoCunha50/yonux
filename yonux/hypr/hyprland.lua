@@ -1,10 +1,17 @@
-local function optional(mod)
-    if package.searchpath == nil or package.searchpath(mod, package.path) then
-        local ok, err = pcall(require, mod)
-        if not ok then
-            print("yonux: optional config module '" .. mod .. "' failed to load: " .. tostring(err))
-        end
-    end
+local function load_optional(path)
+	local file, err, errno = io.open(path, "r")
+	if not file then
+		if errno ~= 2 then -- ENOENT: the optional file does not exist.
+			io.stderr:write("yonux: failed to open ", path, ": ", tostring(err), "\n")
+		end
+		return
+	end
+	file:close()
+
+	local ok, load_err = pcall(dofile, path)
+	if not ok then
+		io.stderr:write("yonux: failed to load ", path, ": ", tostring(load_err), "\n")
+	end
 end
 
 require("modules.env")
@@ -20,14 +27,7 @@ require("modules.special")
 require("modules.window_rules")
 require("modules.autostart")
 
--- Settings from the shell window. After the modules so they win, before user.lua.
-local settings = require("modules.paths").settings
-local file = io.open(settings, "r")
-if file then
-    file:close()
-    local ok, err = pcall(dofile, settings)
-    if not ok then print("yonux: failed to load " .. settings .. ": " .. tostring(err)) end
-end
-
--- Machine-local overrides (gitignored). Loads last, so it wins.
-optional("user")
+local paths = require("modules.paths")
+load_optional(paths.settings)
+load_optional(paths.hypr_preferences .. "/user.lua")
+load_optional(paths.hypr .. "/user.lua")

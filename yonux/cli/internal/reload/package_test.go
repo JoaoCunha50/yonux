@@ -33,6 +33,14 @@ func TestPackageRefresh(t *testing.T) {
 	asset := filepath.Join(l.Base, "hypr/hyprland.lua")
 	write(filepath.Join(l.Base, "shell/quickshell/shell.qml"), "shell")
 	dest := filepath.Join(l.Config, "hypr/hyprland.lua")
+	userFiles := map[string]string{
+		filepath.Join(l.Config, "hypr/user.lua"):        "local user lua",
+		filepath.Join(l.Preferences(), "hypr/user.lua"): "overlay user lua",
+	}
+	for path, body := range userFiles {
+		write(path, body)
+	}
+	write(filepath.Join(l.Base, "hypr/user.lua"), "shipped user lua")
 	refresh := func(automatic bool, want string) {
 		t.Helper()
 		run := Package
@@ -45,6 +53,12 @@ func TestPackageRefresh(t *testing.T) {
 		got, err := os.ReadFile(dest)
 		if err != nil || string(got) != want {
 			t.Fatalf("configuration = %q, %v; want %q", got, err, want)
+		}
+		for path, body := range userFiles {
+			got, err := os.ReadFile(path)
+			if err != nil || string(got) != body {
+				t.Errorf("%s = %q, %v; want %q", path, got, err, body)
+			}
 		}
 	}
 	write(version, "1")

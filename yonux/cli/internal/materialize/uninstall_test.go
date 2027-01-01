@@ -26,10 +26,12 @@ func TestUninstallRestoresBackupsAndPreservesPreferences(t *testing.T) {
 	l := layout(t)
 	original := filepath.Join(l.Config, "hypr/hyprland.lua")
 	user := filepath.Join(l.Config, "hypr/user.lua")
+	overlayUser := filepath.Join(l.Preferences(), "hypr/user.lua")
 	prefs := filepath.Join(l.Preferences(), "hypr/override.lua")
 	store := filepath.Join(l.Config, "yonux/hypr.json")
 	write(t, original, "original")
 	write(t, user, "user lua")
+	write(t, overlayUser, "overlay user lua")
 	write(t, prefs, "override")
 	write(t, store, "settings")
 	mustMaterialize(t, l)
@@ -42,7 +44,10 @@ func TestUninstallRestoresBackupsAndPreservesPreferences(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for file, want := range map[string]string{original: "original", user: "user lua", prefs: "override", store: "settings"} {
+	for file, want := range map[string]string{
+		original: "original", user: "user lua", overlayUser: "overlay user lua",
+		prefs: "override", store: "settings",
+	} {
 		if got := read(t, file); got != want {
 			t.Errorf("%s = %q, want %q", file, got, want)
 		}
