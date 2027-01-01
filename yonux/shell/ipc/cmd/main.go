@@ -1,17 +1,21 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 
-	"yonux/shell/ipc/internal"
+	"yonux/shell/ipc/internal/clipboard"
+	"yonux/shell/ipc/internal/icons"
+	"yonux/shell/ipc/internal/matugen"
 )
 
 const usage = `usage: yonux-ipc <command>
 
 commands:
   theme <wallpaper> [scheme]     - render the matugen templates and print the palette as JSON
-  appimages                      - write desktop entries for the AppImages in ~/Applications
+  icons                          - list installed fallback icons as JSON
   clipboard <operation> [args]   - list, copy, preview, delete or wipe clipboard history`
 
 func main() {
@@ -23,11 +27,11 @@ func main() {
 
 	switch os.Args[1] {
 	case "theme":
-		err = theme(os.Args[2:])
-	case "appimages":
-		err = appImages(os.Args[2:])
+		err = runTheme(os.Args[2:])
+	case "icons":
+		err = runIcons(os.Args[2:])
 	case "clipboard":
-		err = clipboard(os.Args[2:])
+		err = runClipboard(os.Args[2:])
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
@@ -39,19 +43,19 @@ func main() {
 	}
 }
 
-func theme(args []string) error {
+func runTheme(args []string) error {
 	if len(args) < 1 || len(args) > 2 {
 		return fmt.Errorf("usage: yonux-ipc theme <wallpaper> [scheme]")
 	}
-	scheme := internal.TonalSpot
+	scheme := matugen.TonalSpot
 	if len(args) == 2 {
 		var err error
-		if scheme, err = internal.ParseScheme(args[1]); err != nil {
+		if scheme, err = matugen.ParseScheme(args[1]); err != nil {
 			return err
 		}
 	}
 
-	palette, err := internal.ChangeShellTheme(args[0], scheme)
+	palette, err := matugen.ChangeShellTheme(args[0], scheme)
 	if err != nil {
 		return err
 	}
@@ -59,21 +63,33 @@ func theme(args []string) error {
 	return err
 }
 
-func appImages(args []string) error {
+func runIcons(args []string) error {
 	if len(args) != 0 {
-		return fmt.Errorf("usage: yonux-ipc appimages")
+		return errors.New("usage: yonux-ipc icons")
 	}
-	dirs, err := internal.DefaultAppImageDirs()
+	roots, err := icons.DataRoots()
 	if err != nil {
 		return err
 	}
-	return internal.SyncAppImages(dirs)
+	return json.NewEncoder(os.Stdout).Encode(icons.Find(roots))
 }
 
-func clipboard(args []string) error {
+func runClipboard(args []string) error {
 	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
 	if runtimeDir == "" {
 		return fmt.Errorf("XDG_RUNTIME_DIR is not set")
 	}
-	return internal.RunClipboard(args, runtimeDir, os.Stdout)
+	switch {
+	case len(args) == 1 && args[0] == "list":
+		return clipboard.List(runtimeDir, os.Stdout)
+	case len(args) == 3 && args[0] == "copy":
+		return clipboard.Copy(args[1], args[2])
+	case len(args) == 2 && args[0] == "delete":
+		return clipboard.Delete(args[1], runtimeDir)
+	case len(args) == 1 && args[0] == "wipe":
+		return clipboard.Wipe(runtimeDir)
+	case len(args) == 3 && args[0] == "thumbnail":
+		return clipboard.Thumbnail(args[1], args[2], runtimeDir, os.Stdout)
+	}
+	return errors.New("usage: yonux-ipc clipboard <list|copy|delete|wipe|thumbnail>")
 }

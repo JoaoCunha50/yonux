@@ -25,6 +25,7 @@ var trees = []tree{
 	{Name: "quickshell", Src: "shell/quickshell", Dst: "quickshell/yonux"},
 	{Name: "matugen", Src: "shell/matugen", Dst: "yonux/matugen"},
 	{Name: "portals", Src: "portals", Dst: "xdg-desktop-portal"},
+	{Name: "nautilus", Src: "nautilus", Dst: "yonux/nautilus"},
 }
 
 type Layout struct {
@@ -33,7 +34,6 @@ type Layout struct {
 	State  string // $XDG_STATE_HOME/yonux, where the manifest lives
 }
 
-// UserLayout is the user's config and state dirs, without a Base.
 func UserLayout() (Layout, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -167,6 +167,9 @@ func allowedFile(t tree, rel string) bool {
 	if t.Name == "hypr" && (rel == "user.lua" || strings.HasPrefix(rel, "user.lua/")) {
 		return false
 	}
+	if t.Name == "nautilus" {
+		return rel == "yonux_appimage.py"
+	}
 	return t.Name != "portals" || rel == "hyprland-portals.conf"
 }
 
@@ -188,8 +191,8 @@ func (l Layout) writeManifest(m manifest) error {
 // Only previously owned files are pruned. Unmanaged collisions are saved before
 // replacement, and symlinked destination directories become independent copies.
 func Materialize(l Layout) error {
-	if info, err := os.Stat(l.Base); err != nil || !info.IsDir() {
-		return fmt.Errorf("base dir not found: %s", l.Base)
+	if err := ValidateBase(l.Base); err != nil {
+		return err
 	}
 	var err error
 	l.Config, err = canonicalRoot(l.Config)
@@ -233,10 +236,7 @@ func Materialize(l Layout) error {
 			if err := c.prepareParents(key); err != nil {
 				return err
 			}
-			from := filepath.Join(src, rel)
-			if pref := filepath.Join(prefs, rel); regular(pref) {
-				from = pref
-			}
+			from, _ := origin(src, prefs, rel)
 			dst := filepath.Join(l.Config, filepath.FromSlash(key))
 			info, err := os.Lstat(dst)
 			if err != nil && !os.IsNotExist(err) {
@@ -254,9 +254,6 @@ func Materialize(l Layout) error {
 				}
 			}
 			if !owned[key] {
-				// Persist ownership intent before replacing the destination. If
-				// this or a later copy fails, retry must not save our own output
-				// as a user's original.
 				m.Files = append(m.Files, key)
 				if err := l.writeManifest(m); err != nil {
 					return fmt.Errorf("record ownership of %s: %w", key, err)
@@ -266,6 +263,7 @@ func Materialize(l Layout) error {
 			if err := copyFile(from, dst); err != nil {
 				return fmt.Errorf("copy %s: %w", key, err)
 			}
+
 			next = append(next, key)
 			laid[key] = true
 		}
@@ -304,6 +302,22 @@ func Materialize(l Layout) error {
 	return nil
 }
 
+func ValidateBase(base string) error {
+	for _, entry := range []string{"hypr/hyprland.lua", "shell/quickshell/shell.qml"} {
+		if !regular(filepath.Join(base, entry)) {
+			return fmt.Errorf("invalid Yonux base %q: missing regular file %s", base, entry)
+		}
+	}
+	return nil
+}
+
+func origin(src, prefs, rel string) (path string, override bool) {
+	if pref := filepath.Join(prefs, rel); regular(pref) {
+		return pref, true
+	}
+	return filepath.Join(src, rel), false
+}
+
 type composer struct {
 	layout   Layout
 	manifest *manifest
@@ -338,6 +352,7 @@ func (c *composer) prepareParents(key string) error {
 		rel := strings.Join(parts[:i], "/")
 		dst := filepath.Join(c.layout.Config, filepath.FromSlash(rel))
 		info, err := os.Lstat(dst)
+
 		if os.IsNotExist(err) {
 			if err := os.Mkdir(dst, 0o755); err != nil {
 				return err
@@ -357,6 +372,7 @@ func (c *composer) prepareParents(key string) error {
 		if err != nil {
 			return err
 		}
+
 		mode := fs.FileMode(0o755)
 		if info.Mode()&os.ModeSymlink != 0 {
 			target, err := os.Stat(dst)
@@ -379,6 +395,7 @@ func (c *composer) prepareParents(key string) error {
 				}
 			}
 		}
+
 		if err := os.Chmod(tmp, mode); err != nil {
 			os.RemoveAll(tmp)
 			return err
@@ -484,7 +501,6 @@ func regular(p string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// snapshot preserves unknown files and links without traversing linked children.
 func snapshot(src, dst string, relocateLinks bool) error {
 	info, err := os.Lstat(src)
 	if err != nil {
@@ -501,8 +517,6 @@ func snapshot(src, dst string, relocateLinks bool) error {
 			if err != nil {
 				return err
 			}
-			// Keep target's ".." components literal: cleaning them could
-			// change the referent when an earlier component is itself a link.
 			target = parent + string(filepath.Separator) + target
 		}
 		return os.Symlink(target, dst)

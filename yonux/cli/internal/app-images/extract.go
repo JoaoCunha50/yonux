@@ -1,12 +1,10 @@
-package internal
+package appimages
 
 import (
 	"bufio"
 	"bytes"
-	"crypto/sha256"
 	"debug/elf"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -16,103 +14,45 @@ import (
 	"strings"
 )
 
-// Desktop files written by SyncAppImages are named appImagePrefix + id + ".desktop"
-// so a sync can find and prune the ones whose AppImage is gone.
 const appImagePrefix = "yonux-appimage-"
 
-// AppImageDirs are the directories SyncAppImages integrates. dataHome is
-// XDG_DATA_HOME: generated desktop files go to dataHome/applications, where
-// Quickshell's DesktopEntries (and so the launcher) picks them up, and their icons
-// to dataHome/yonux/appimages.
-type AppImageDirs struct {
-	Source       string
-	Applications string
-	Icons        string
-}
-
-func DefaultAppImageDirs() (AppImageDirs, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return AppImageDirs{}, err
-	}
-	data := os.Getenv("XDG_DATA_HOME")
-	if data == "" {
-		data = filepath.Join(home, ".local", "share")
-	}
-	return AppImageDirs{
-		Source:       filepath.Join(home, "Applications"),
-		Applications: filepath.Join(data, "applications"),
-		Icons:        filepath.Join(data, "yonux", "appimages"),
-	}, nil
-}
-
-// SyncAppImages writes a desktop entry, with the icon and metadata embedded in the
-// AppImage, for every *.AppImage in dirs.Source, and removes the entries of AppImages
-// that are no longer there. Entries newer than their AppImage are left alone. A broken
-// AppImage is reported in the returned error after the others are synced.
-func SyncAppImages(dirs AppImageDirs) error {
-	entries, err := os.ReadDir(dirs.Source)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	keep := map[string]bool{}
-	var errs []error
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".appimage") {
-			continue
-		}
-		path := filepath.Join(dirs.Source, entry.Name())
-		id := appImageID(path)
-		keep[id] = true
-		if err := syncAppImage(dirs, path, id); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", entry.Name(), err))
-		}
-	}
-	if err := pruneAppImages(dirs, keep); err != nil {
-		errs = append(errs, err)
-	}
-	return errors.Join(errs...)
-}
-
-func appImageID(path string) string {
-	sum := sha256.Sum256([]byte(path))
-	return hex.EncodeToString(sum[:6])
-}
-
-func syncAppImage(dirs AppImageDirs, path, id string) error {
-	desktopPath := filepath.Join(dirs.Applications, appImagePrefix+id+".desktop")
-	source, err := os.Stat(path)
-	if err != nil {
-		return err
-	}
-	if current, err := os.Stat(desktopPath); err == nil && !current.ModTime().Before(source.ModTime()) {
-		return nil
-	}
-
+func extract(path, iconDir, id string) ([]byte, string, error) {
 	image, err := openAppImage(path)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
-	desktopName, err := image.rootDesktopFile()
+	listing, err := image.unsquashfs("-lc", image.path)
 	if err != nil {
-		return err
+		return nil, "", err
+	}
+	files := make(map[string]bool)
+	var desktopName string
+	for line := range strings.Lines(string(listing)) {
+		name, ok := strings.CutPrefix(strings.TrimSuffix(line, "\n"), "squashfs-root/")
+		if !ok {
+			continue
+		}
+		if strings.HasSuffix(name, ".desktop") && !strings.Contains(name, "/") && desktopName == "" {
+			desktopName = name
+		}
+		if name == ".DirIcon" || strings.HasSuffix(name, ".png") || strings.HasSuffix(name, ".svg") {
+			files[name] = true
+		}
+	}
+	if desktopName == "" {
+		return nil, "", errors.New("no desktop file at the top of the AppImage")
 	}
 	desktop, err := image.cat(desktopName)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
-	iconPath, err := image.extractIcon(dirs.Icons, id, desktopEntryValue(desktop, "Icon"))
-	if err != nil {
-		return err
+	if desktopEntryValue(desktop, "Name") == "" || desktopEntryValue(desktop, "Exec") == "" {
+		return nil, "", errors.New("AppImage desktop entry is missing Name or Exec")
 	}
-	if err := os.MkdirAll(dirs.Applications, 0o755); err != nil {
-		return err
-	}
-	return writeAtomic(desktopPath, rewriteDesktopEntry(desktop, path, iconPath))
+	icon, err := image.extractIcon(iconDir, id, desktopEntryValue(desktop, "Icon"), files)
+	return desktop, icon, err
 }
 
-// appImage is a type 2 AppImage: an ELF runtime followed by a SquashFS image, read
-// with unsquashfs so the AppImage needs neither the executable bit nor FUSE.
 type appImage struct {
 	path   string
 	offset int64
@@ -177,34 +117,23 @@ func (a appImage) unsquashfs(args ...string) ([]byte, error) {
 }
 
 func (a appImage) cat(name string) ([]byte, error) {
-	return a.unsquashfs("-cat", a.path, name)
+	return a.unsquashfs("-cat", "-no-wildcards", a.path, name)
 }
 
-// rootDesktopFile returns the name of the desktop file the AppImage spec requires
-// at the top level of the image.
-func (a appImage) rootDesktopFile() (string, error) {
-	listing, err := a.unsquashfs("-lc", a.path)
-	if err != nil {
-		return "", err
-	}
-	for line := range strings.Lines(string(listing)) {
-		name, ok := strings.CutPrefix(strings.TrimSpace(line), "squashfs-root/")
-		if ok && !strings.Contains(name, "/") && strings.HasSuffix(name, ".desktop") {
-			return name, nil
-		}
-	}
-	return "", errors.New("no desktop file at the top of the AppImage")
-}
-
-// extractIcon copies the AppImage's icon (.DirIcon, else the top-level file named by
-// the desktop entry's Icon key) to dir/id.png or dir/id.svg and returns its path.
-// It returns "" when the AppImage has no usable icon.
-func (a appImage) extractIcon(dir, id, iconName string) (string, error) {
-	candidates := []string{".DirIcon"}
+func (a appImage) extractIcon(dir, id, iconName string, files map[string]bool) (string, error) {
+	candidates := []string{}
 	if iconName != "" && !strings.Contains(iconName, "/") {
-		candidates = append(candidates, iconName+".png", iconName+".svg")
+		name := strings.TrimSuffix(strings.TrimSuffix(iconName, ".png"), ".svg")
+		for _, size := range []string{"scalable", "512x512", "256x256", "128x128", "96x96", "64x64", "48x48"} {
+			base := "usr/share/icons/hicolor/" + size + "/apps/" + name
+			candidates = append(candidates, base+".svg", base+".png")
+		}
+		candidates = append(candidates, name+".svg", name+".png", "usr/share/pixmaps/"+name+".svg", "usr/share/pixmaps/"+name+".png")
 	}
-	for _, name := range candidates {
+	for _, name := range append(candidates, ".DirIcon") {
+		if !files[name] {
+			continue
+		}
 		data, err := a.cat(name)
 		if err != nil || len(data) == 0 {
 			continue
@@ -238,7 +167,6 @@ func iconExtension(data []byte) string {
 	return ""
 }
 
-// desktopEntryValue returns the unlocalized value of key in the [Desktop Entry] group.
 func desktopEntryValue(desktop []byte, key string) string {
 	group := ""
 	scanner := bufio.NewScanner(bytes.NewReader(desktop))
@@ -255,10 +183,6 @@ func desktopEntryValue(desktop []byte, key string) string {
 	return ""
 }
 
-// rewriteDesktopEntry keeps the [Desktop Entry] group of the AppImage's desktop file
-// and points it at the AppImage while retaining the original arguments and field
-// codes. Desktop actions are dropped because their Exec lines refer to binaries
-// inside the image.
 func rewriteDesktopEntry(desktop []byte, appImagePath, iconPath string) []byte {
 	var out bytes.Buffer
 	group := ""
@@ -282,7 +206,7 @@ func rewriteDesktopEntry(desktop []byte, appImagePath, iconPath string) []byte {
 		switch strings.TrimSpace(key) {
 		case "Exec":
 			args = execArguments(strings.TrimSpace(value))
-		case "TryExec", "Icon", "Actions", "DBusActivatable":
+		case "TryExec", "Icon", "Actions", "DBusActivatable", "X-Yonux-AppImage", "X-CachyOS-PI-AppImage":
 		default:
 			text := line + "\n"
 			out.WriteString(text)
@@ -330,34 +254,6 @@ func quoteExecArgument(arg string) string {
 	b.WriteByte('"')
 	quoted := strings.ReplaceAll(b.String(), `\`, `\\`)
 	return strings.ReplaceAll(quoted, "%", "%%")
-}
-
-func pruneAppImages(dirs AppImageDirs, keep map[string]bool) error {
-	entries, err := os.ReadDir(dirs.Applications)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, entry := range entries {
-		id, ok := strings.CutPrefix(entry.Name(), appImagePrefix)
-		id, isDesktop := strings.CutSuffix(id, ".desktop")
-		if !ok || !isDesktop || keep[id] {
-			continue
-		}
-		for _, path := range []string{
-			filepath.Join(dirs.Applications, entry.Name()),
-			filepath.Join(dirs.Icons, id+".png"),
-			filepath.Join(dirs.Icons, id+".svg"),
-		} {
-			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-				errs = append(errs, err)
-			}
-		}
-	}
-	return errors.Join(errs...)
 }
 
 func writeAtomic(path string, data []byte) error {

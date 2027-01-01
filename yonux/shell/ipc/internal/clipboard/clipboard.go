@@ -1,4 +1,4 @@
-package internal
+package clipboard
 
 import (
 	"bufio"
@@ -35,28 +35,7 @@ type clipboardEntry struct {
 // "[[ binary data 12 KiB png 20x30 ]]".
 var binaryPreview = regexp.MustCompile(`^\[\[ binary data .+ ([a-z]+) \d+x\d+ \]\]$`)
 
-// RunClipboard executes one clipboard operation. runtimeDir stores private,
-// session-scoped image previews; list and thumbnail results are written to out.
-func RunClipboard(args []string, runtimeDir string, out io.Writer) error {
-	if len(args) == 1 && args[0] == "list" {
-		return listClipboard(runtimeDir, out)
-	}
-	if len(args) == 3 && args[0] == "copy" {
-		return copyClipboard(args[1], args[2])
-	}
-	if len(args) == 2 && args[0] == "delete" {
-		return deleteClipboard(args[1], runtimeDir)
-	}
-	if len(args) == 1 && args[0] == "wipe" {
-		return wipeClipboard(runtimeDir)
-	}
-	if len(args) == 3 && args[0] == "thumbnail" {
-		return thumbnailClipboard(args[1], args[2], runtimeDir, out)
-	}
-	return fmt.Errorf("usage: yonux-ipc clipboard <list|copy|delete|wipe|thumbnail>")
-}
-
-func listClipboard(runtimeDir string, out io.Writer) error {
+func List(runtimeDir string, out io.Writer) error {
 	cmd := exec.Command("cliphist", "list", "-fields", "id,timestamp,mime,format,preview")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -148,7 +127,7 @@ func pruneThumbnails(runtimeDir string, entries []clipboardEntry) error {
 	return nil
 }
 
-func copyClipboard(id, mime string) error {
+func Copy(id, mime string) error {
 	if !decimal(id) {
 		return fmt.Errorf("clipboard copy: invalid id %q", id)
 	}
@@ -208,7 +187,7 @@ func copyClipboard(id, mime string) error {
 	return nil
 }
 
-func deleteClipboard(id, runtimeDir string) error {
+func Delete(id, runtimeDir string) error {
 	if !decimal(id) {
 		return fmt.Errorf("clipboard delete: invalid id %q", id)
 	}
@@ -242,7 +221,7 @@ func removeThumbnails(runtimeDir, prefix string) error {
 	return nil
 }
 
-func wipeClipboard(runtimeDir string) error {
+func Wipe(runtimeDir string) error {
 	cmd := exec.Command("cliphist", "wipe")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -261,7 +240,7 @@ const (
 	thumbnailMaxSide   = 384
 )
 
-func thumbnailClipboard(id, revision, runtimeDir string, out io.Writer) error {
+func Thumbnail(id, revision, runtimeDir string, out io.Writer) error {
 	if !decimal(id) {
 		return fmt.Errorf("clipboard thumbnail: invalid id %q", id)
 	}

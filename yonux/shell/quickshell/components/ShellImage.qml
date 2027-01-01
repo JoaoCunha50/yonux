@@ -12,6 +12,7 @@ ClippingRectangle {
     property alias fillMode: image.fillMode
     property alias cache: image.cache
     readonly property bool loaded: image.status === Image.Ready
+    readonly property bool failed: image.status === Image.Error
 
     radius: circle ? Math.min(width, height) / 2 : 0
     color: "transparent"

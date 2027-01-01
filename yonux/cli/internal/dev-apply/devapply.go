@@ -4,12 +4,12 @@ package devapply
 
 import (
 	"fmt"
-	"joaocunha50/yonux-cli/internal/apply"
 	"os"
 	"os/exec"
 	"path/filepath"
 
 	"joaocunha50/yonux-cli/internal/materialize"
+	"joaocunha50/yonux-cli/internal/reload"
 	"joaocunha50/yonux-cli/internal/source"
 )
 
@@ -64,9 +64,10 @@ func Run(from string, t Target, build Build) error {
 	}
 
 	t.Layout.Base = y
-	if err := apply.Run(t.Layout); err != nil {
-		return fmt.Errorf("apply: %w", err)
+	if err := reload.Run(t.Layout); err != nil {
+		return fmt.Errorf("reload: %w", err)
 	}
+
 	if err := source.Save(t.Layout.State, source.Source{Checkout: from}); err != nil {
 		return fmt.Errorf("record source: %w", err)
 	}
@@ -79,13 +80,13 @@ func validateClone(root string) error {
 	for _, b := range binaries {
 		need = append(need, filepath.Join(y, b.Module, "go.mod"))
 	}
-	for _, dir := range []string{"hypr", "shell/quickshell"} {
-		need = append(need, filepath.Join(y, dir))
-	}
 	for _, p := range need {
 		if _, err := os.Stat(p); err != nil {
 			return fmt.Errorf("%s is not a yonux clone root: missing %s", root, p)
 		}
+	}
+	if err := materialize.ValidateBase(y); err != nil {
+		return fmt.Errorf("%s is not a yonux clone root: %w", root, err)
 	}
 	return nil
 }

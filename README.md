@@ -53,14 +53,16 @@ and upgrade hooks never write to a user's home directory.
 that are not yet managed are backed up under `$XDG_STATE_HOME/yonux/backups/`;
 the ownership manifest records their original locations. Reapplying does not
 create duplicate backups. `hypr/user.lua` and unrelated files are preserved.
-After upgrading the package, run `yonux apply` to refresh the copies.
+Package upgrades refresh these copies automatically. Run `yonux status` to see
+the active source and installed package version, or `yonux reload` to refresh
+the selected configuration manually.
 
 If `yonux dev-apply` previously selected a checkout, installing or upgrading the
 package does not silently switch sources: `~/.local/bin` still takes precedence.
 After `makepkg -si` succeeds, run:
 
 ```sh
-/usr/bin/yonux use-package
+yonux use-package
 ```
 
 The command validates `/usr/bin/yonux` and `/usr/share/yonux`, asks the packaged
@@ -122,6 +124,7 @@ Dependencies:
 - [`hypridle`](https://github.com/hyprwm/hypridle)
 - [`squashfs-tools`](https://github.com/plougher/squashfs-tools) (AppImages in the launcher)
 - [`nautilus`](https://gitlab.gnome.org/GNOME/nautilus)
+- [`nautilus-python`](https://gitlab.gnome.org/GNOME/nautilus-python) (Install with Yonux)
 - [`gvfs`](https://gitlab.gnome.org/GNOME/gvfs)
 - [`udisks2`](https://github.com/storaged-project/udisks)
 - [`gnome-keyring`](https://gitlab.gnome.org/GNOME/gnome-keyring)
@@ -176,10 +179,10 @@ The installer needs Go and runs `yonux dev-apply --from <clone root>` from the
 checkout. It builds the `yonux` CLI and the `yonux-ipc` helper into
 `~/.local/bin` and applies Hyprland, Quickshell, Matugen and portal configuration
 through the same composition and backups as `yonux install`. After success the
-clone is recorded as the source; later `yonux apply` reads it. A failed run
+clone is recorded as the source; later `yonux reload` reads it. A failed run
 keeps the previous source record. Changes to Go require another `dev-apply`;
-QML and configuration changes need only `yonux apply`. To return to an already
-installed package, run `/usr/bin/yonux use-package` as described above.
+QML and configuration changes need only `yonux reload`. To return to an already
+installed package, run `yonux use-package` as described above.
 The installer supplies the user configuration; packages and services must be
 provided by the manual steps above.
 
@@ -311,15 +314,6 @@ which applies the system's `libsensors` configuration. Yonux takes the hottest
 CPU package/die reading, preferring `Tdie` over `Tctl` per chip. It recognises
 `Package id N`, `Tdie` and `Tctl` labels; custom labels or unsupported hardware
 may require adapting the selection. Without a valid reading, the indicator is hidden.
-
-## Updating
-
-After upgrading the package, run `yonux apply`. For a development checkout,
-pull and run `./install.sh` to rebuild the binaries and apply it.
-Quickshell watches its configuration copies. In an active Hyprland session,
-`install`, `apply` and `dev-apply` pause autoreload during writes, restore its
-previous setting even on failure, and reload once after success if autoreload
-was originally enabled. They do not restart the shell or portals.
 
 ## FAQ
 

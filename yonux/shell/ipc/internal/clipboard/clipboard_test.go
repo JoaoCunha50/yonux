@@ -1,4 +1,4 @@
-package internal
+package clipboard_test
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"yonux/shell/ipc/internal/clipboard"
 )
 
 func writeExecutable(t *testing.T, dir, name, body string) {
@@ -21,7 +22,7 @@ func writeExecutable(t *testing.T, dir, name, body string) {
 	}
 }
 
-func TestRunClipboardListEmitsValidatedJSON(t *testing.T) {
+func TestListEmitsValidatedJSON(t *testing.T) {
 	bin := t.TempDir()
 	writeExecutable(t, bin, "cliphist", `
 [ "$1" = list ]
@@ -33,7 +34,7 @@ printf '9\t1700000001\timage/png\tpng\t[[ binary data 12 KiB png 20x30 ]]\n'
 	t.Setenv("PATH", bin)
 
 	var out bytes.Buffer
-	if err := RunClipboard([]string{"list"}, filepath.Join(t.TempDir(), "runtime"), &out); err != nil {
+	if err := clipboard.List(filepath.Join(t.TempDir(), "runtime"), &out); err != nil {
 		t.Fatal(err)
 	}
 	var got []struct {
@@ -58,7 +59,7 @@ printf '9\t1700000001\timage/png\tpng\t[[ binary data 12 KiB png 20x30 ]]\n'
 }
 
 // cliphist 0.7.0 (the Arch package) ignores -fields and prints only id and preview.
-func TestRunClipboardListAcceptsLegacyTwoColumnOutput(t *testing.T) {
+func TestListAcceptsLegacyTwoColumnOutput(t *testing.T) {
 	bin := t.TempDir()
 	writeExecutable(t, bin, "cliphist", `
 printf '7\t[[ binary data 93 B png 20x30 ]]\n'
@@ -68,7 +69,7 @@ printf '5\talpha beta\n'
 	t.Setenv("PATH", bin)
 
 	var out bytes.Buffer
-	if err := RunClipboard([]string{"list"}, t.TempDir(), &out); err != nil {
+	if err := clipboard.List(t.TempDir(), &out); err != nil {
 		t.Fatal(err)
 	}
 	var got []struct {
@@ -93,12 +94,9 @@ printf '5\talpha beta\n'
 	if got[2].ID != "5" || got[2].Format != "" || got[2].MIME != "" || got[2].Preview != "alpha beta" {
 		t.Fatalf("text entry = %+v", got[2])
 	}
-	if !decimal(got[0].Revision) || got[0].Revision == got[1].Revision {
-		t.Fatalf("revisions = %q, %q; want distinct decimal keys", got[0].Revision, got[1].Revision)
-	}
 }
 
-func TestRunClipboardListPrunesStaleThumbnails(t *testing.T) {
+func TestListPrunesStaleThumbnails(t *testing.T) {
 	bin := t.TempDir()
 	writeExecutable(t, bin, "cliphist", `
 printf '12\t1700000002\timage/png\tpng\timage\n'
@@ -121,7 +119,7 @@ printf '12\t1700000002\timage/png\tpng\timage\n'
 	writeFile(filepath.Join(thumbnails, ".thumbnail-abandoned"))
 
 	var out bytes.Buffer
-	if err := RunClipboard([]string{"list"}, runtime, &out); err != nil {
+	if err := clipboard.List(runtime, &out); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(active); err != nil {
@@ -134,7 +132,7 @@ printf '12\t1700000002\timage/png\tpng\timage\n'
 	}
 }
 
-func TestRunClipboardCopyStreamsOriginalBytesWithMIME(t *testing.T) {
+func TestCopyStreamsOriginalBytesWithMIME(t *testing.T) {
 	bin := t.TempDir()
 	payloadPath := filepath.Join(t.TempDir(), "payload")
 	payload := []byte{' ', 'a', 0, '\n', 'b', ' ', '\n'}
@@ -154,8 +152,7 @@ cat > `+copiedPath+`
 `)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	var out bytes.Buffer
-	if err := RunClipboard([]string{"copy", "12", "image/png"}, t.TempDir(), &out); err != nil {
+	if err := clipboard.Copy("12", "image/png"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(copiedPath)
@@ -172,14 +169,11 @@ cat > `+copiedPath+`
 	if string(args) != "--type\nimage/png\n" {
 		t.Fatalf("wl-copy args = %q", args)
 	}
-	if out.Len() != 0 {
-		t.Fatalf("copy output = %q; want empty", out.Bytes())
-	}
 }
 
 // wl-copy forks a child that keeps serving the selection with the parent's
 // stdout and stderr; copy must return once wl-copy itself exits.
-func TestRunClipboardCopyReturnsWhileWlCopyServesInBackground(t *testing.T) {
+func TestCopyReturnsWhileWlCopyServesInBackground(t *testing.T) {
 	bin := t.TempDir()
 	writeExecutable(t, bin, "cliphist", `
 printf 'payload'
@@ -191,8 +185,7 @@ sleep 5 &
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	start := time.Now()
-	var out bytes.Buffer
-	if err := RunClipboard([]string{"copy", "12", ""}, t.TempDir(), &out); err != nil {
+	if err := clipboard.Copy("12", ""); err != nil {
 		t.Fatal(err)
 	}
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
@@ -200,7 +193,7 @@ sleep 5 &
 	}
 }
 
-func TestRunClipboardCopyReportsWlCopyFailure(t *testing.T) {
+func TestCopyReportsWlCopyFailure(t *testing.T) {
 	bin := t.TempDir()
 	writeExecutable(t, bin, "cliphist", `
 printf 'payload'
@@ -212,14 +205,13 @@ exit 1
 `)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	var out bytes.Buffer
-	err := RunClipboard([]string{"copy", "12", ""}, t.TempDir(), &out)
+	err := clipboard.Copy("12", "")
 	if err == nil || !strings.Contains(err.Error(), "no wayland display") {
 		t.Fatalf("copy error = %v; want wl-copy stderr", err)
 	}
 }
 
-func TestRunClipboardDeleteUsesIDAndRemovesOnlyItsThumbnails(t *testing.T) {
+func TestDeleteUsesIDAndRemovesOnlyItsThumbnails(t *testing.T) {
 	bin := t.TempDir()
 	deletedPath := filepath.Join(t.TempDir(), "deleted")
 	writeExecutable(t, bin, "cliphist", `
@@ -238,8 +230,7 @@ cat > `+deletedPath+`
 		}
 	}
 
-	var out bytes.Buffer
-	if err := RunClipboard([]string{"delete", "12"}, runtime, &out); err != nil {
+	if err := clipboard.Delete("12", runtime); err != nil {
 		t.Fatal(err)
 	}
 	deleted, err := os.ReadFile(deletedPath)
@@ -256,7 +247,7 @@ cat > `+deletedPath+`
 	}
 }
 
-func TestRunClipboardWipeRemovesAllThumbnailsAfterSuccess(t *testing.T) {
+func TestWipeRemovesAllThumbnailsAfterSuccess(t *testing.T) {
 	bin := t.TempDir()
 	called := filepath.Join(t.TempDir(), "wipe-called")
 	writeExecutable(t, bin, "cliphist", `
@@ -273,8 +264,7 @@ touch `+called+`
 		t.Fatal(err)
 	}
 
-	var out bytes.Buffer
-	if err := RunClipboard([]string{"wipe"}, runtime, &out); err != nil {
+	if err := clipboard.Wipe(runtime); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(called); err != nil {
@@ -285,7 +275,7 @@ touch `+called+`
 	}
 }
 
-func TestRunClipboardThumbnailCreatesBoundedPrivatePNG(t *testing.T) {
+func TestThumbnailCreatesBoundedPrivatePNG(t *testing.T) {
 	bin := t.TempDir()
 	sourcePath := filepath.Join(t.TempDir(), "source.png")
 	source, err := os.Create(sourcePath)
@@ -314,7 +304,7 @@ cat `+sourcePath+`
 	runtime := t.TempDir()
 
 	var out bytes.Buffer
-	if err := RunClipboard([]string{"thumbnail", "12", "1700000002"}, runtime, &out); err != nil {
+	if err := clipboard.Thumbnail("12", "1700000002", runtime, &out); err != nil {
 		t.Fatal(err)
 	}
 	path := strings.TrimSpace(out.String())

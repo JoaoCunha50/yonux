@@ -1,4 +1,4 @@
-package apply
+package reload
 
 import (
 	"encoding/json"
@@ -12,20 +12,27 @@ import (
 )
 
 func Run(l materialize.Layout) (err error) {
+	if err := materialize.ValidateBase(l.Base); err != nil {
+		return err
+	}
+
 	if os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "" {
-		out, e := exec.Command("hyprctl", "getoption", "misc:disable_autoreload", "-j").CombinedOutput()
-		if e != nil {
-			return fmt.Errorf("read Hyprland autoreload: %w: %s", e, out)
+		output, err := exec.Command("hyprctl", "getoption", "misc:disable_autoreload", "-j").CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("read Hyprland autoreload: %w: %s", err, output)
 		}
+
 		var option struct {
 			Disabled *bool `json:"bool"`
 		}
-		if e := json.Unmarshal(out, &option); e != nil {
-			return fmt.Errorf("read Hyprland autoreload: %w", e)
+		if err := json.Unmarshal(output, &option); err != nil {
+			return fmt.Errorf("read Hyprland autoreload: %w", err)
 		}
+
 		if option.Disabled == nil {
 			return fmt.Errorf("Hyprland did not return misc:disable_autoreload")
 		}
+
 		if !*option.Disabled {
 			if e := autoreload(true); e != nil {
 				return e
@@ -43,10 +50,32 @@ func Run(l materialize.Layout) (err error) {
 			}()
 		}
 	}
+
 	if err := materialize.Materialize(l); err != nil {
 		return err
 	}
-	return generate.Run(l)
+
+	if err := generate.Run(l); err != nil {
+		return err
+	}
+	return linkNautilusExtension(l)
+}
+
+func Uninstall(l materialize.Layout) ([]string, error) {
+	src, dst, err := nautilusPaths(l)
+	if err != nil {
+		return nil, err
+	}
+
+	preserved, err := materialize.Uninstall(l)
+	if err != nil {
+		return preserved, err
+	}
+
+	if target, err := os.Readlink(dst); err == nil && target == src {
+		return preserved, os.Remove(dst)
+	}
+	return preserved, nil
 }
 
 func autoreload(disabled bool) error {

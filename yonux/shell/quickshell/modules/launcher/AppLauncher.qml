@@ -12,10 +12,8 @@ Overlay {
     id: root
     name: "launcher"
 
-    Component.onCompleted: AppImages.sync()
-
     onOpened: {
-        AppImages.sync();
+        AppIcons.refresh();
         navigation.reset();
         searchField.forceActiveFocus();
     }
@@ -131,12 +129,11 @@ Overlay {
                 contentItem: RowLayout {
                     spacing: 14
 
-                    ShellImage {
+                    AppIcon {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 24
                         Layout.alignment: Qt.AlignVCenter
-                        source: delegateRoot.modelData.icon
-                        fallbackIcon.name: Icons.apps
+                        iconSource: delegateRoot.modelData.icon
                     }
 
                     UIText {

@@ -28,7 +28,7 @@ exit. Stop it from another terminal with
 To install the clone for normal use, run `./install.sh`
 (`yonux dev-apply --from <clone root>`); see the README.
 To return to an already installed package, run
-`/usr/bin/yonux use-package`. It applies `/usr/share/yonux` before removing the
+`yonux use-package`. It applies `/usr/share/yonux` before removing the
 clone record and the local development binaries; it does not build, download or
 install a package.
 

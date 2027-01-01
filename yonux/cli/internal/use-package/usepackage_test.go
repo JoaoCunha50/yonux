@@ -44,7 +44,7 @@ func TestRunKeepsDevSelectionWhenPackageApplyFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("Run succeeded; want package apply failure")
 	}
-	if got, err := os.ReadFile(log); err != nil || string(got) != packageBase+"|apply\n" {
+	if got, err := os.ReadFile(log); err != nil || string(got) != packageBase+"|install\n" {
 		t.Fatalf("package apply log = %q, %v", got, err)
 	}
 	gotSource, err := source.Load(state)
@@ -77,7 +77,7 @@ func TestRunSwitchesToInstalledPackageAfterSuccessfulApply(t *testing.T) {
 	if err := Run(Target{PackageCLI: packageCLI, PackageBase: packageBase, State: state, Bin: bin}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := os.ReadFile(log); err != nil || string(got) != packageBase+"|apply\n" {
+	if got, err := os.ReadFile(log); err != nil || string(got) != packageBase+"|install\n" {
 		t.Fatalf("package apply log = %q, %v", got, err)
 	}
 	gotSource, err := source.Load(state)

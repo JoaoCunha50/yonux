@@ -18,11 +18,7 @@ import (
 // leave the previous generated configuration intact.
 func Run(l materialize.Layout) error {
 	dir := filepath.Join(l.Config, "yonux")
-	hypr, err := renderHypr(filepath.Join(l.Base, "shell", "quickshell", "config", "HyprSettings.qml"), filepath.Join(dir, "hypr.json"))
-	if err != nil {
-		return err
-	}
-	bindings, err := renderKeybindings(filepath.Join(dir, "keybindings.json"))
+	hypr, bindings, err := render(l)
 	if err != nil {
 		return err
 	}
@@ -34,6 +30,22 @@ func Run(l materialize.Layout) error {
 		}
 	}
 	return nil
+}
+
+// Check reports whether the settings stores can be rendered, writing nothing.
+func Check(l materialize.Layout) error {
+	_, _, err := render(l)
+	return err
+}
+
+func render(l materialize.Layout) (hypr, bindings string, err error) {
+	dir := filepath.Join(l.Config, "yonux")
+	hypr, err = renderHypr(filepath.Join(l.Base, "shell", "quickshell", "config", "HyprSettings.qml"), filepath.Join(dir, "hypr.json"))
+	if err != nil {
+		return "", "", err
+	}
+	bindings, err = renderKeybindings(filepath.Join(dir, "keybindings.json"))
+	return hypr, bindings, err
 }
 
 func readStore(path string) (map[string]json.RawMessage, error) {

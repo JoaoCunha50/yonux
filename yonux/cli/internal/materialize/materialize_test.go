@@ -622,15 +622,15 @@ func TestMaterializeManifestReplacementDoesNotFollowSymlinks(t *testing.T) {
 func TestMaterializePropagatesStaleDeletionFailure(t *testing.T) {
 	l := layout(t)
 	mustMaterialize(t, l)
-	stale := filepath.Join(l.Config, "hypr/hyprland.lua")
+	stale := filepath.Join(l.Config, "yonux/matugen/templates/fish")
 	if err := os.Remove(stale); err != nil {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(stale, "unknown"), "do not delete")
-	if err := os.Remove(filepath.Join(l.Base, "hypr/hyprland.lua")); err != nil {
+	if err := os.Remove(filepath.Join(l.Base, "shell/matugen/templates/fish")); err != nil {
 		t.Fatal(err)
 	}
-	if err := Materialize(l); err == nil || !strings.Contains(err.Error(), "remove stale hypr/hyprland.lua") {
+	if err := Materialize(l); err == nil || !strings.Contains(err.Error(), "remove stale yonux/matugen/templates/fish") {
 		t.Fatalf("expected stale deletion error, got %v", err)
 	}
 	if got := read(t, filepath.Join(stale, "unknown")); got != "do not delete" {
@@ -654,6 +654,8 @@ func TestMaterializeMigratesNestedSymlinkBeforePruning(t *testing.T) {
 	// it. Pruning must detach that directory before removing the owned file.
 	otherSource := filepath.Join(t.TempDir(), "base")
 	write(t, filepath.Join(otherSource, "shell/matugen/config.toml"), "new source")
+	write(t, filepath.Join(otherSource, "hypr/hyprland.lua"), "hypr")
+	write(t, filepath.Join(otherSource, "shell/quickshell/shell.qml"), "shell")
 	l.Base = otherSource
 	mustMaterialize(t, l)
 	if _, err := os.Lstat(filepath.Join(liveDir, "fish")); !os.IsNotExist(err) {
@@ -730,8 +732,8 @@ func TestMaterializeFailureRetryDoesNotBackUpItsOwnOutput(t *testing.T) {
 
 func TestMaterializeBacksUpNewOriginalAfterOwnershipEnds(t *testing.T) {
 	l := layout(t)
-	live := filepath.Join(l.Config, "hypr/hyprland.lua")
-	shipped := filepath.Join(l.Base, "hypr/hyprland.lua")
+	live := filepath.Join(l.Config, "yonux/matugen/templates/fish")
+	shipped := filepath.Join(l.Base, "shell/matugen/templates/fish")
 	write(t, live, "first original")
 	mustMaterialize(t, l)
 	if err := os.Remove(shipped); err != nil {
@@ -753,7 +755,7 @@ func TestMaterializeBacksUpNewOriginalAfterOwnershipEnds(t *testing.T) {
 	}
 	var originals []string
 	for _, backup := range recorded.Backups {
-		if backup.Path == "hypr/hyprland.lua" {
+		if backup.Path == "yonux/matugen/templates/fish" {
 			originals = append(originals, read(t, filepath.Join(l.State, backup.Backup)))
 		}
 	}

@@ -29,3 +29,5 @@
 **Wallpaper picker**: the Overlay (`yonux:wallpaper`, `Super+W`, or the Wallpaper row in the Settings window) showing a grid of the images in the wallpaper folder, with the matugen controls that shape the Palette. Clicking an image applies it and keeps the picker open.
 
 **Clipboard history**: the entries `cliphist` stores from the `wl-paste` watchers, shown by the clipboard Overlay (`yonux:clipboard`, `Super+V`) through `ClipboardHistory` and `yonux-ipc clipboard`. Copying an entry restores its original bytes, typed with the stored MIME type, or for images the format cliphist detected; image entries show a thumbnail, a session-only PNG kept under `$XDG_RUNTIME_DIR/yonux/clipboard`, never the copied data.
+
+**Installed AppImage**: an AppImage managed by Yonux as an installed application, independently of the original file it was installed from. _Not_ an AppImage merely discovered in a user folder.
