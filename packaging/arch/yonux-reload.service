@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh an existing Yonux installation after package upgrades
+ConditionUser=!root
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sh -c 'while test -e /var/lib/pacman/db.lck; do sleep 1; done'
+ExecStart=/usr/bin/yonux reload-package
+TimeoutStartSec=15min

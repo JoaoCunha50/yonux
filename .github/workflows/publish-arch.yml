@@ -1,0 +1,85 @@
+name: Publish Arch package
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    environment: arch-release
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm --needed base-devel git go github-cli gnupg
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the tagged package
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+            echo 'Expected a stable tag in the form vMAJOR.MINOR.PATCH' >&2
+            exit 1
+          }
+
+          useradd -m builder
+          mkdir -p /build/src/yonux
+          cp -a "$GITHUB_WORKSPACE/." /build/src/yonux/
+          cp packaging/arch/{PKGBUILD,yonux.install} /build/
+          sed -i "s/^pkgver=.*/pkgver=$version/" /build/PKGBUILD
+          chown -R builder:builder /build
+          cd /build
+          runuser -u builder -- makepkg --noextract --nodeps --noconfirm
+
+      - name: Sign the package and repository database
+        working-directory: /build
+        env:
+          ARCH_SIGNING_KEY: ${{ secrets.ARCH_SIGNING_KEY }}
+          ARCH_SIGNING_PASSPHRASE: ${{ secrets.ARCH_SIGNING_PASSPHRASE }}
+          ARCH_SIGNING_FINGERPRINT: ${{ vars.ARCH_SIGNING_FINGERPRINT }}
+        run: |
+          : "${ARCH_SIGNING_KEY:?Set the arch-release signing key secret}"
+          : "${ARCH_SIGNING_PASSPHRASE:?Set the arch-release signing passphrase secret}"
+          : "${ARCH_SIGNING_FINGERPRINT:?Set the arch-release fingerprint variable}"
+
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$ARCH_SIGNING_KEY" | gpg --batch --import
+          unset ARCH_SIGNING_KEY
+
+          mkdir release
+          cp -- ./*.pkg.tar.zst release/
+          cd release
+          sign() {
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
+              --local-user "$ARCH_SIGNING_FINGERPRINT" --detach-sign "$1" \
+              3<<<"$ARCH_SIGNING_PASSPHRASE"
+          }
+          for package in *.pkg.tar.zst; do
+            sign "$package"
+          done
+          repo-add yonux.db.tar.gz ./*.pkg.tar.zst
+          cp -L yonux.db yonux.db.download
+          mv -fT yonux.db.download yonux.db
+          sign yonux.db
+          rm yonux.db.tar.gz yonux.files yonux.files.tar.gz
+          gpg --armor --export "$ARCH_SIGNING_FINGERPRINT" > yonux.asc
+
+      - name: Publish to GitHub Releases
+        working-directory: /build/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --latest --generate-notes ./*

@@ -3,7 +3,7 @@ post_install() {
   cat <<'EOF'
 Yonux assets are installed under /usr/share/yonux; no home directory was changed.
 As your regular user, run: yonux install
-To apply updated packaged assets later, run: yonux apply
+To refresh the active configuration manually, run: yonux reload
 These commands compose configuration copies and back up colliding unmanaged
 files. Your local hypr/user.lua and unrelated files are preserved.
 Enable NetworkManager, UPower, PipeWire and WirePlumber for your session.
@@ -14,8 +14,7 @@ EOF
 
 post_upgrade() {
   cat <<'EOF'
-Yonux packaged assets were updated; your home directory was not changed.
-As your regular user, run: yonux apply
-Only previously unmanaged collisions create backups; repeated applies do not.
+Yonux package configurations refresh automatically in your user session.
+Development checkouts are not changed. Check the active source with: yonux status
 EOF
 }

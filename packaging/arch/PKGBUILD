@@ -1,6 +1,6 @@
 # Maintainer: Yonux contributors
-pkgname=yonux-git
-pkgver=rc-0.0.1
+pkgname=yonux
+pkgver=0.1.0
 pkgrel=1
 pkgdesc='Hyprland and Quickshell desktop configuration with the Yonux CLI'
 arch=('x86_64')
@@ -30,6 +30,7 @@ depends=(
   'hypridle'
   'squashfs-tools'
   'nautilus'
+  'nautilus-python'
   'gvfs'
   'udisks2'
   'gnome-keyring'
@@ -54,17 +55,11 @@ optdepends=(
   'gamescope: optional game session integration'
   'gamemode: optional game performance integration'
 )
-provides=('yonux')
-conflicts=('yonux')
+conflicts=('yonux-git')
 install=yonux.install
 options=('!debug')
-source=("yonux::git+${url}.git#branch=development")
+source=("yonux::git+${url}.git#tag=v${pkgver}")
 sha256sums=('SKIP')
-
-pkgver() {
-  cd "$srcdir/yonux"
-  printf 'r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
-}
 
 build() {
   export GOTOOLCHAIN=local
@@ -89,7 +84,15 @@ package() {
     mode=644
     [[ -x "$file" ]] && mode=755
     install -Dm"$mode" "$file" "$pkgdir/usr/share/yonux/${file#yonux/}"
-  done < <(git ls-files -z -- yonux/hypr yonux/shell/quickshell yonux/shell/matugen yonux/portals)
+  done < <(git ls-files -z -- yonux/hypr yonux/shell/quickshell yonux/shell/matugen yonux/portals yonux/nautilus/yonux_appimage.py)
+
+  printf '%s-%s\n' "$pkgver" "$pkgrel" > "$pkgdir/usr/share/yonux/version"
+  local units="$pkgdir/usr/lib/systemd/user" unit
+  install -d "$units/default.target.wants"
+  for unit in yonux-reload.service yonux-reload.path; do
+    install -m644 "packaging/arch/$unit" "$units/$unit"
+    ln -s "../$unit" "$units/default.target.wants/$unit"
+  done
 
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
