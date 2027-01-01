@@ -33,14 +33,11 @@ install_release() {
     fetch -o "$tmp/yonux.asc" "$assets/yonux.asc"
 
     mkdir -m 700 "$tmp/gnupg"
-    GNUPGHOME="$tmp/gnupg" gpg --no-options --batch --import "$tmp/yonux.asc"
-    keys=$(GNUPGHOME="$tmp/gnupg" gpg --no-options --batch --with-colons --list-keys)
-    primary=$(printf '%s\n' "$keys" |
-        awk -F: '$1 == "pub" { primary = 1 } $1 == "fpr" && primary { print $10; primary = 0 }')
-    [ "$primary" = "$fingerprint" ] || fail "Unexpected signing key."
-    GNUPGHOME="$tmp/gnupg" gpg --no-options --batch --verify "$tmp/package.sig" "$tmp/$package"
+    gpg --no-options --homedir "$tmp/gnupg" --batch --import "$tmp/yonux.asc"
+    gpg --no-options --homedir "$tmp/gnupg" --batch --assert-signer "$fingerprint" \
+        --verify "$tmp/package.sig" "$tmp/$package"
 
-    sudo pacman -U -- "$tmp/$package" </dev/tty
+    (sudo pacman -U -- "$tmp/$package") </dev/tty
 
     if [ -f "${XDG_STATE_HOME:-$HOME/.local/state}/yonux/source.json" ]; then
         printf '%s\n' 'Package installed. Your checkout is still active; run yonux use-package to switch.'
@@ -56,7 +53,7 @@ main() {
 
     case "$0" in
         install.sh|*/install.sh)
-            repo=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+            repo=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
             if [ -e "$repo/.git" ] && [ -f "$repo/yonux/cli/go.mod" ]; then
                 command -v go >/dev/null || fail "Go is required to install from a checkout."
                 exec go -C "$repo/yonux/cli" run ./cmd dev-apply --from "$repo"
