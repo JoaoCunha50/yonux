@@ -25,8 +25,7 @@ exit. Stop it from another terminal with
 `qs kill -p <clone>/yonux/shell/quickshell`. If it is killed outright
 (`SIGKILL`), start the installed shell again with `qs -c yonux -d`.
 
-To install the clone for normal use, run `./install.sh`
-(`yonux dev-apply --from <clone root>`); see the README.
+To build and activate the clone, run `./install.sh` from the repository root.
 To return to an already installed package, run
 `yonux use-package`. It applies `/usr/share/yonux` before removing the
 clone record and the local development binaries; it does not build, download or

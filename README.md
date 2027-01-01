@@ -28,26 +28,27 @@ supporting that API.
 
 ### CachyOS / Arch Linux
 
-The package recipe is kept in
-[`packaging/aur/yonux-git`](packaging/aur/yonux-git). It has not been
-published to the AUR; build it locally rather than assuming an AUR helper can
-install it:
+On an up-to-date x86_64 system, run this from a terminal as your regular user:
 
 ```sh
-sudo pacman -Syu --needed base-devel git
-git clone --branch development https://github.com/JoaoCunha50/yonux.git
-cd yonux/packaging/aur/yonux-git
-makepkg -si
-yonux install
+curl -fsSL https://raw.githubusercontent.com/JoaoCunha50/yonux/main/install.sh | sh
 ```
 
-Run `makepkg` and `yonux install` as your regular user, not root; `makepkg -si`
-requests elevation only for package operations. The recipe builds both Go
-commands and installs `/usr/bin/yonux`, `/usr/bin/yonux-ipc`, and the Hyprland,
-Quickshell, Matugen and portal assets under `/usr/share/yonux` from the same
-`development` revision. Only Git and Go (at least 1.26.10) are additional build
-dependencies beyond Arch's standard `base-devel` environment. Package installation
-and upgrade hooks never write to a user's home directory.
+The installer downloads the latest stable package, its signature and the public
+key from [GitHub Releases](https://github.com/JoaoCunha50/yonux/releases/latest).
+It checks the key against the pinned fingerprint
+`5E0E738683BA74163F5613F89B1696B186875767` and verifies the package in a temporary
+keyring. Only `pacman -U` runs with `sudo`; `yonux install` runs as you.
+No Git, Go, pacman repository changes or full system upgrade are needed.
+To upgrade Yonux without adding a repository, run the same command again.
+You can also [read the installer](install.sh) before running it.
+
+For a manual package install, download the `yonux-…-x86_64.pkg.tar.zst`, its
+`.sig` and `yonux.asc` from the same release. Check the key fingerprint above,
+import the key in GnuPG and verify the detached signature against the package
+with `gpg --verify <signature> <package>`. Then run `sudo pacman -U ./<package>`
+and `yonux install`. The `yonux.db` files are for pacman repository clients,
+not manual installation. The package recipe is in [`packaging/arch`](packaging/arch).
 
 `yonux install` composes copies into your configuration roots. Existing files
 that are not yet managed are backed up under `$XDG_STATE_HOME/yonux/backups/`;
@@ -59,7 +60,7 @@ the selected configuration manually.
 
 If `yonux dev-apply` previously selected a checkout, installing or upgrading the
 package does not silently switch sources: `~/.local/bin` still takes precedence.
-After `makepkg -si` succeeds, run:
+After installing the package, run:
 
 ```sh
 yonux use-package
@@ -167,7 +168,7 @@ check the main dependencies with `qs --version`, `sensors -j` and `wpctl status`
 
 ### Apply the configuration
 
-Clone the repository and run the installer from its root:
+Clone the repository and apply the checkout from its root:
 
 ```sh
 git clone --branch development https://github.com/JoaoCunha50/yonux.git
@@ -175,15 +176,15 @@ cd yonux
 ./install.sh
 ```
 
-The installer needs Go and runs `yonux dev-apply --from <clone root>` from the
-checkout. It builds the `yonux` CLI and the `yonux-ipc` helper into
+In a Git checkout, `./install.sh` uses Go to build and activate the clone
+(`dev-apply`) instead of downloading a release. It installs both binaries into
 `~/.local/bin` and applies Hyprland, Quickshell, Matugen and portal configuration
 through the same composition and backups as `yonux install`. After success the
 clone is recorded as the source; later `yonux reload` reads it. A failed run
-keeps the previous source record. Changes to Go require another `dev-apply`;
+keeps the previous source record. After Go changes, run `./install.sh` again;
 QML and configuration changes need only `yonux reload`. To return to an already
 installed package, run `yonux use-package` as described above.
-The installer supplies the user configuration; packages and services must be
+This supplies the user configuration; packages and services must be
 provided by the manual steps above.
 
 The default application bindings expect Ghostty, Zen Browser via Flatpak,
@@ -266,7 +267,7 @@ are saved under `$XDG_CONFIG_HOME/yonux` (normally `~/.config/yonux`):
 | `hyprland.lua` | Generated Hyprland settings |
 
 Put machine-specific Hyprland overrides in `~/.config/hypr/user.lua`. It is
-loaded last, after generated settings, and `./install.sh` keeps it.
+loaded last, after generated settings, and `yonux install` preserves it.
 
 ### Colours
 
