@@ -12,6 +12,8 @@ Scope {
     property var values: defaults
     readonly property bool ready: file.loaded
 
+    signal stored
+
     function value(key: string): var {
         return values[key] ?? defaults[key];
     }
@@ -53,7 +55,15 @@ Scope {
         id: file
         path: root.path
         watch: true
-        onDocumentLoaded: if (!invalid)
-            root.apply(document)
+        onSaved: root.stored()
+        onDocumentLoaded: {
+            if (invalid)
+                return;
+
+            root.apply(document);
+
+            if (document !== null)
+                root.stored();
+        }
     }
 }

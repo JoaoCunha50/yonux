@@ -28,6 +28,7 @@ require("modules.window_rules")
 require("modules.autostart")
 
 local paths = require("modules.paths")
+
 load_optional(paths.settings)
 load_optional(paths.hypr_preferences .. "/user.lua")
 load_optional(paths.hypr .. "/user.lua")

@@ -20,6 +20,7 @@ Singleton {
     }
 
     signal edited(key: string)
+    signal stored
 
     onSettingsChanged: settings.forEach(setting => setting.store = root)
 
@@ -49,5 +50,6 @@ Singleton {
         id: config
         path: root.path
         defaults: root.defaults
+        onStored: root.stored()
     }
 }

@@ -11,11 +11,28 @@ import (
 	"joaocunha50/yonux-cli/internal/materialize"
 )
 
-func Run(l materialize.Layout) (err error) {
+func Run(l materialize.Layout) error {
 	if err := materialize.ValidateBase(l.Base); err != nil {
 		return err
 	}
 
+	return withSessionReload(false, func() error {
+		if err := materialize.Materialize(l); err != nil {
+			return err
+		}
+		if err := generate.Run(l); err != nil {
+			return err
+		}
+		return linkNautilusExtension(l)
+	})
+}
+
+// HyprSettings applies the saved settings without replacing any desktop files.
+func HyprSettings(l materialize.Layout) error {
+	return withSessionReload(true, func() error { return generate.HyprSettings(l) })
+}
+
+func withSessionReload(explicit bool, apply func() error) (err error) {
 	if os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != "" {
 		output, err := exec.Command("hyprctl", "getoption", "misc:disable_autoreload", "-j").CombinedOutput()
 		if err != nil {
@@ -33,32 +50,27 @@ func Run(l materialize.Layout) (err error) {
 			return fmt.Errorf("Hyprland did not return misc:disable_autoreload")
 		}
 
-		if !*option.Disabled {
+		pause := !*option.Disabled
+		if pause {
 			if e := autoreload(true); e != nil {
 				return e
 			}
-			defer func() {
-				err = errors.Join(err, autoreload(false))
-				// Disabling autoreload removes watches; events during the copy
-				// cannot be replayed when it is enabled again.
-				if err == nil {
-					out, e := exec.Command("hyprctl", "reload").CombinedOutput()
-					if e != nil {
-						err = fmt.Errorf("reload applied Hyprland configuration: %w: %s", e, out)
-					}
-				}
-			}()
 		}
+		defer func() {
+			if pause {
+				err = errors.Join(err, autoreload(false))
+			}
+			// A paused watcher cannot replay events from the write.
+			if err == nil && (pause || explicit) {
+				out, e := exec.Command("hyprctl", "reload").CombinedOutput()
+				if e != nil {
+					err = fmt.Errorf("reload applied Hyprland configuration: %w: %s", e, out)
+				}
+			}
+		}()
 	}
 
-	if err := materialize.Materialize(l); err != nil {
-		return err
-	}
-
-	if err := generate.Run(l); err != nil {
-		return err
-	}
-	return linkNautilusExtension(l)
+	return apply()
 }
 
 func Uninstall(l materialize.Layout) ([]string, error) {

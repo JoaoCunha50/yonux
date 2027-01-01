@@ -50,13 +50,10 @@ with `gpg --verify <signature> <package>`. Then run `sudo pacman -U ./<package>`
 and `yonux install`. The `yonux.db` files are for pacman repository clients,
 not manual installation. The package recipe is in [`packaging/arch`](packaging/arch).
 
-`yonux install` composes copies into your configuration roots. Existing files
-that are not yet managed are backed up under `$XDG_STATE_HOME/yonux/backups/`;
-the ownership manifest records their original locations. Reapplying does not
-create duplicate backups. `hypr/user.lua` and unrelated files are preserved.
-Package upgrades refresh these copies automatically. Run `yonux status` to see
-the active source and installed package version, or `yonux reload` to refresh
-the selected configuration manually.
+`yonux install` backs up any existing files it replaces under
+`$XDG_STATE_HOME/yonux/backups/`. It leaves `hypr/user.lua` and unrelated files
+alone. Package upgrades refresh the managed configuration automatically.
+Run `yonux status` to check the active source and installed version.
 
 If `yonux dev-apply` previously selected a checkout, installing or upgrading the
 package does not silently switch sources: `~/.local/bin` still takes precedence.
@@ -72,29 +69,9 @@ CLI to apply those assets, then removes the checkout source record and the
 package or clean the local binaries keeps the checkout selected. It never runs
 `makepkg`, a package manager, or a network operation.
 
-The supported package versions start at
-[`hyprland` 0.57.1](https://archlinux.org/packages/extra/x86_64/hyprland/),
-[`quickshell` 0.3.2](https://archlinux.org/packages/extra/x86_64/quickshell/), and
-[`matugen` 4.2.0](https://archlinux.org/packages/extra/x86_64/matugen/).
-The recipe includes the runtime utilities listed below, including PipeWire,
-WirePlumber, `xdg-desktop-portal`, `xdg-desktop-portal-hyprland` and
-`xdg-desktop-portal-gtk`. Keep both portal backends: Hyprland handles screencasting
-and GTK provides file pickers; other desktop portal packages can coexist.
-Enable NetworkManager and UPower, and start PipeWire and WirePlumber in your user
-session using the distribution's service setup. Install the fonts and cursor
-theme below separately if desired, and review the default application bindings.
-UWSM is optional; a normal Hyprland session is supported.
-
-The package supplies Hyprland and GTK portal backends. Yonux applies a
-Hyprland-specific `xdg-desktop-portal/hyprland-portals.conf`, selecting Hyprland
-for screen capture and GTK for file selection without changing other desktops.
-After the first installation, start a fresh Hyprland session before testing
-screen sharing. Both plain Hyprland and UWSM-managed sessions are supported.
-If capture fails, inspect `journalctl --user -b -u xdg-desktop-portal
--u xdg-desktop-portal-hyprland`; a running service alone does not prove that
-capture works. Test source selection and transmitted video in Discord and a
-browser. Applying configuration never interrupts existing shares by restarting
-the portal services.
+Enable NetworkManager and UPower, and make sure PipeWire and WirePlumber run in
+your user session. Start a fresh Hyprland session after installing. UWSM is
+optional.
 
 ### Manual installation
 

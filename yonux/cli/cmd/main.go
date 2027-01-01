@@ -62,6 +62,12 @@ func main() {
 			break
 		}
 		err = withLock(false, runReload)
+	case "hypr-settings":
+		if len(os.Args) != 3 || os.Args[2] != "apply" {
+			err = errUsage
+			break
+		}
+		err = withLock(false, runHyprSettingsApply)
 	case "reload-package":
 		if len(os.Args) != 2 {
 			err = errUsage
@@ -241,6 +247,14 @@ func runReload() error {
 	}
 
 	return reload.Run(l)
+}
+
+func runHyprSettingsApply() error {
+	l, err := materialize.DefaultLayout()
+	if err != nil {
+		return err
+	}
+	return reload.HyprSettings(l)
 }
 
 func runReloadPackage() error {

@@ -16,6 +16,7 @@ Scope {
     readonly property string name: path.split("/").pop()
 
     signal documentLoaded
+    signal saved
 
     function save(document: var): void {
         root.document = document;
@@ -70,6 +71,7 @@ Scope {
         printErrors: false
 
         onFileChanged: reload()
+        onSaved: root.saved()
         onLoaded: {
             let parsed;
             try {

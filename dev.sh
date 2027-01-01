@@ -49,5 +49,5 @@ XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state" YONUX_BASE="$repo/yonu
 # Only the installed shell: the dev one runs by path.
 if qs kill -c yonux >/dev/null 2>&1; then resume=1; fi
 
-PATH="$tmp/bin:$PATH" YONUX_MATUGEN_CONFIG="$tmp/config/yonux/matugen/config.toml" QT_QPA_PLATFORMTHEME=xdgdesktopportal \
+PATH="$tmp/bin:$PATH" YONUX_BASE="$repo/yonux" YONUX_MATUGEN_CONFIG="$tmp/config/yonux/matugen/config.toml" QT_QPA_PLATFORMTHEME=xdgdesktopportal \
   qs -n -p "$shell"

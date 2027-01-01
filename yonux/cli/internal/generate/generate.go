@@ -1,5 +1,3 @@
-// Package generate renders the settings stores without starting the shell or
-// contacting Hyprland. Its inputs are the same stores used by the settings window.
 package generate
 
 import (
@@ -12,10 +10,6 @@ import (
 	"joaocunha50/yonux-cli/internal/materialize"
 )
 
-// Run regenerates hyprland.lua and keybindings.lua in Config/yonux. Missing
-// stores use the shipped defaults; stores are never created or rewritten here.
-// Both inputs are rendered before either output is changed, so malformed stores
-// leave the previous generated configuration intact.
 func Run(l materialize.Layout) error {
 	dir := filepath.Join(l.Config, "yonux")
 	hypr, bindings, err := render(l)
@@ -38,14 +32,31 @@ func Check(l materialize.Layout) error {
 	return err
 }
 
+// HyprSettings regenerates only the Hyprland settings, without touching shortcuts.
+func HyprSettings(l materialize.Layout) error {
+	hypr, err := renderHyprSettings(l)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(l.Config, "yonux", "hyprland.lua")
+	if err := writeOutput(path, hypr); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}
+
 func render(l materialize.Layout) (hypr, bindings string, err error) {
-	dir := filepath.Join(l.Config, "yonux")
-	hypr, err = renderHypr(filepath.Join(l.Base, "shell", "quickshell", "config", "HyprSettings.qml"), filepath.Join(dir, "hypr.json"))
+	hypr, err = renderHyprSettings(l)
 	if err != nil {
 		return "", "", err
 	}
-	bindings, err = renderKeybindings(filepath.Join(dir, "keybindings.json"))
+	bindings, err = renderKeybindings(filepath.Join(l.Config, "yonux", "keybindings.json"))
 	return hypr, bindings, err
+}
+
+func renderHyprSettings(l materialize.Layout) (string, error) {
+	schema := filepath.Join(l.Base, "shell", "quickshell", "config", "HyprSettings.qml")
+	return renderHypr(schema, filepath.Join(l.Config, "yonux", "hypr.json"))
 }
 
 func readStore(path string) (map[string]json.RawMessage, error) {
