@@ -1,0 +1,34 @@
+name: QML
+
+on:
+  pull_request:
+    branches: [development, main]
+  push:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: QML Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lint with Quickshell available
+        run: |
+          docker run --rm \
+            --volume "$PWD/yonux/shell/quickshell:/qml/qs:ro" \
+            archlinux:latest bash -euo pipefail -c '
+              pacman -Syu --noconfirm --needed quickshell qt6-declarative
+              find /qml/qs \( -name "*.qml" -o -name "*.js" \) -print0 |
+                xargs -0 -r /usr/lib/qt6/bin/qmllint -E -I /qml
+            '

@@ -1,0 +1,58 @@
+name: Go
+
+on:
+  pull_request:
+    branches: [development, main]
+  push:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cli:
+    name: Go CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: yonux/cli/go.mod
+          cache: false
+      - name: Install AppImage test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools
+      - name: Check CLI
+        working-directory: yonux/cli
+        run: |
+          test -z "$(gofmt -l .)"
+          go build ./...
+          go vet ./...
+          go test ./...
+
+  ipc:
+    name: Go Shell IPC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: yonux/shell/ipc/go.mod
+          cache: false
+      - name: Check Shell IPC
+        working-directory: yonux/shell/ipc
+        run: |
+          test -z "$(gofmt -l .)"
+          go build ./...
+          go vet ./...
+          go test ./...
